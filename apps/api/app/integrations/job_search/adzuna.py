@@ -62,7 +62,10 @@ class AdzunaJobSearchProvider(JobSearchProvider):
                 resp.raise_for_status()
                 payload = resp.json()
         except (httpx.HTTPError, ValueError) as exc:  # noqa: PERF203
-            logger.warning("[Adzuna] search failed for query=%r: %s", query, exc)
+            # The exception text contains the request URL, which carries the API key,
+            # and the query is user input: log neither.
+            code = exc.response.status_code if isinstance(exc, httpx.HTTPStatusError) else None
+            logger.warning("[Adzuna] search failed: %s (HTTP %s)", type(exc).__name__, code)
             raise JobSearchProviderError from exc
 
         return [_normalise(item) for item in payload.get("results", [])]

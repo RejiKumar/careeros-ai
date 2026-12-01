@@ -481,9 +481,11 @@ export default function DashboardScreen() {
             );
           })}
         </View>
-
-        <AdBanner />
       </ScrollView>
+
+      {/* Pinned above the tab bar. The gap and divider keep it clear of tappable
+          content, as AdMob's accidental-click policy requires. */}
+      <AdBanner loadedStyle={[styles.adSlot, { borderTopColor: colors.border }]} />
     </AppBackground>
   );
 }
@@ -499,7 +501,11 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingHorizontal: 20,
     paddingTop: 12,
-    paddingBottom: 110,
+    paddingBottom: 32,
+  },
+  adSlot: {
+    paddingVertical: 8,
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
   disclaimer: {
     fontSize: 12,

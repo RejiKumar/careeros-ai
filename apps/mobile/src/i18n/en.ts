@@ -93,6 +93,7 @@ const en = {
   auth: {
     brand: "CareerOS AI",
     signInTitle: "Welcome back",
+    sessionUnavailable: "Could not reach the sign-in service. Check your connection and try again.",
     signUpTitle: "Create your account",
     signInSubtitle: "Sign in to import your resume and see your health score.",
     signUpSubtitle: "Start with email and password \u2014 your work stays private and yours.",

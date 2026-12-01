@@ -23,6 +23,7 @@ import {
   parseRecipients,
   type ApplyTarget,
 } from "../domain/apply";
+import { copyWithOriginalName } from "../domain/attachment";
 
 interface EmailApplicationModalProps {
   job: ApplyTarget;
@@ -74,7 +75,8 @@ export default function EmailApplicationModal({
       });
       const asset = result.canceled ? undefined : result.assets[0];
       if (asset !== undefined) {
-        setAttachment({ name: asset.name, uri: asset.uri });
+        const uri = await copyWithOriginalName(asset.uri, asset.name);
+        setAttachment({ name: asset.name, uri });
       }
     } catch {
       setError(t("apply.attachError"));
