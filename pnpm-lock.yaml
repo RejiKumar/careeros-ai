@@ -56,6 +56,9 @@ importers:
       expo-localization:
         specifier: ~57.0.1
         version: 57.0.1(expo@57.0.16)(react@19.2.3)
+      expo-mail-composer:
+        specifier: ~57.0.2
+        version: 57.0.2(expo@57.0.16)
       expo-notifications:
         specifier: ~57.0.15
         version: 57.0.15(expo@57.0.16)(react-native@0.86.2(@babel/core@7.29.7(supports-color@10.2.2))(@react-native/jest-preset@0.86.2(@babel/core@7.29.7(supports-color@10.2.2))(react@19.2.3)(supports-color@10.2.2))(@react-native/metro-config@0.86.2(@babel/core@7.29.7(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.2.18)(react@19.2.3)(supports-color@10.2.2))(react@19.2.3)(supports-color@10.2.2)(typescript@6.0.3)
@@ -3080,6 +3083,11 @@ packages:
     peerDependencies:
       expo: '*'
       react: '*'
+
+  expo-mail-composer@57.0.2:
+    resolution: {integrity: sha512-QzUUaUpAg50/jHuQGw0W9JDRtJysnOVGGRk7vcp5aOl+A+4ozfYYG6x5uE1uUbkgINiGQFOuBxvQEvvjAlD27A==}
+    peerDependencies:
+      expo: '*'
 
   expo-manifests@57.0.1:
     resolution: {integrity: sha512-qB/mDG2dYdl+EvUeQuqP8KFYCFgFCQjJYdWIHo8SFBgDzMYmdF286DFY2M1M9Okr99wkb5M4tgA3aCcwv3aEQA==}
@@ -9123,6 +9131,10 @@ snapshots:
       expo: 57.0.16(1e4167dab1721198a4479f346f07a3a5)
       react: 19.2.3
       rtl-detect: 1.1.2
+
+  expo-mail-composer@57.0.2(expo@57.0.16):
+    dependencies:
+      expo: 57.0.16(1e4167dab1721198a4479f346f07a3a5)
 
   expo-manifests@57.0.1(expo@57.0.16):
     dependencies:

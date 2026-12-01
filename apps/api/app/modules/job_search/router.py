@@ -74,7 +74,7 @@ def list_saved_jobs(
     return service.list_saved_jobs(actor)
 
 
-@router.delete("/saved/{job_id}", status_code=204)
+@router.delete("/saved/{job_id:path}", status_code=204)
 def delete_saved_job(
     job_id: str,
     service: Annotated[JobSearchService, Depends(get_job_search_service)],

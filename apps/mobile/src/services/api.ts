@@ -50,6 +50,8 @@ import type {
   WrappedResponse,
   ApplicationResponse,
   ApplicationStatsResponse,
+  AtsCheckResponse,
+  AtsKeywordResponse,
 } from "./contract";
 import { ApiError } from "./contract";
 import { toCareerPath } from "./careerPath";
@@ -301,6 +303,37 @@ export class ApiClient {
       accessToken,
       guestId,
       { method: "POST" },
+    );
+  }
+
+  /* ─── ATS ─── */
+
+  checkAts(
+    accessToken: string | undefined,
+    resumeId: string,
+    guestId?: string,
+  ): Promise<AtsCheckResponse> {
+    return this.jsonRequest<AtsCheckResponse>(
+      "/api/v1/ats/check",
+      accessToken,
+      guestId,
+      "POST",
+      { resume_id: resumeId },
+    );
+  }
+
+  checkAtsKeywords(
+    accessToken: string | undefined,
+    resumeId: string,
+    jobDescription: string,
+    guestId?: string,
+  ): Promise<AtsKeywordResponse> {
+    return this.jsonRequest<AtsKeywordResponse>(
+      "/api/v1/ats/keywords",
+      accessToken,
+      guestId,
+      "POST",
+      { resume_id: resumeId, job_description: jobDescription },
     );
   }
 
@@ -711,9 +744,13 @@ export class ApiClient {
   }
 
   deleteSavedJob(accessToken: string | undefined, jobId: string, guestId?: string): Promise<void> {
-    return this.request<void>(`/api/v1/job-search/saved/${jobId}`, accessToken, guestId, {
-      method: "DELETE",
-    });
+    // Aggregator job ids can contain "/", "+" and "=".
+    return this.request<void>(
+      `/api/v1/job-search/saved/${encodeURIComponent(jobId)}`,
+      accessToken,
+      guestId,
+      { method: "DELETE" },
+    );
   }
 
   /* ─── Market Pulse ─── */
@@ -1080,8 +1117,10 @@ export class ApiClient {
   createApplication(
     accessToken: string | undefined,
     payload: {
+      job_id?: string | null;
       job_title: string;
       company?: string | null;
+      url?: string | null;
       status?: string;
       notes?: string | null;
       follow_up_date?: string | null;
@@ -1089,12 +1128,13 @@ export class ApiClient {
     },
     guestId?: string,
   ): Promise<ApplicationResponse> {
+    // The API requires a company string; the form allows leaving it empty.
     return this.jsonRequest<ApplicationResponse>(
       "/api/v1/applications",
       accessToken,
       guestId,
       "POST",
-      payload,
+      { ...payload, company: payload.company ?? "" },
     );
   }
 
