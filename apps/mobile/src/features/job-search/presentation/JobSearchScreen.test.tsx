@@ -1,5 +1,5 @@
 import { fireEvent, render, userEvent, waitFor } from "@testing-library/react-native";
-import { Linking } from "react-native";
+import { Keyboard, Linking } from "react-native";
 
 import { ThemeProvider } from "@/lib/theme";
 import type { JobSearchResult, SavedJobResponse } from "@/services/contract";
@@ -196,11 +196,61 @@ describe("JobSearchScreen apply flow", () => {
     expect(mockSaveJob).toHaveBeenCalledTimes(1);
   });
 
+  it("shows no saved count until the list has loaded", async () => {
+    mockListSavedJobs.mockReturnValue(new Promise(() => {}));
+    const view = await renderScreen();
+
+    expect(view.getByLabelText("Saved")).toBeTruthy();
+    expect(view.queryByText("Saved (0)")).toBeNull();
+  });
+
+  it("closes the keyboard when a search starts", async () => {
+    const dismiss = jest.spyOn(Keyboard, "dismiss");
+    const view = await renderScreen();
+
+    await search(view);
+
+    expect(dismiss).toHaveBeenCalled();
+  });
+
+  it("loads the next page with the cursor and the original search", async () => {
+    mockSearchJobs.mockResolvedValueOnce({ results: [result], next_cursor: "p:abc" });
+    mockSearchJobs.mockResolvedValueOnce({
+      results: [
+        { ...result, id: "again" },
+        { ...result, id: "j9", title: "Vue Developer" },
+      ],
+      next_cursor: null,
+    });
+    const view = await renderScreen();
+    await search(view);
+    await fireEvent.changeText(
+      view.getByLabelText("Search by title, skill, or keyword..."),
+      "something else",
+    );
+
+    await userEvent.press(view.getByLabelText("Load more results"));
+
+    expect(await view.findByText("Vue Developer")).toBeTruthy();
+    expect(view.getAllByText("React Developer")).toHaveLength(1);
+    const call = mockSearchJobs.mock.calls[1];
+    expect(call?.[1]).toBe("react");
+    expect(call?.[7]).toBe("p:abc");
+    expect(view.queryByLabelText("Load more results")).toBeNull();
+  });
+
+  it("offers no further page when the API gives no cursor", async () => {
+    const view = await renderScreen();
+    await search(view);
+
+    expect(view.queryByLabelText("Load more results")).toBeNull();
+  });
+
   it("offers a retry when saved jobs cannot be loaded", async () => {
     mockListSavedJobs.mockRejectedValueOnce(new Error("offline"));
     const view = await renderScreen();
 
-    await userEvent.press(view.getByLabelText("Saved (0)"));
+    await userEvent.press(view.getByLabelText("Saved"));
     mockListSavedJobs.mockResolvedValue([savedJob]);
     await userEvent.press(await view.findByLabelText("Try again"));
 

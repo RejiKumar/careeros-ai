@@ -8,6 +8,7 @@ domain code.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import Annotated
 
 from fastapi import Depends
@@ -22,6 +23,14 @@ class JobSearchProviderError(Exception):
 
 class JobSearchQuotaError(JobSearchProviderError):
     """The provider rejected the call because a plan quota is exhausted."""
+
+
+@dataclass(frozen=True)
+class JobSearchPage:
+    """One page of results and an opaque cursor for the page after it."""
+
+    results: list[JobSearchResult]
+    next_cursor: str | None = None
 
 
 class JobSearchProvider:
@@ -41,6 +50,25 @@ class JobSearchProvider:
         untrusted; it is never treated as ground truth.
         """
         raise NotImplementedError
+
+    def search_page(
+        self,
+        query: str,
+        location: str | None,
+        source: str | None,
+        page: int,
+        limit: int,
+        cursor: str | None = None,
+    ) -> JobSearchPage:
+        """A page plus the cursor for the next one.
+
+        This default suits providers that page by number: the cursor is the next
+        page number, offered only after a full page.
+        """
+        number = int(cursor) if cursor and cursor.isdecimal() else page
+        results = self.search(query, location, source, number, limit)
+        next_cursor = str(number + 1) if len(results) >= limit else None
+        return JobSearchPage(results, next_cursor)
 
 
 def build_job_search_provider(settings: Settings) -> JobSearchProvider:

@@ -394,6 +394,8 @@ export interface JobSearchResponse {
   page: number;
   limit: number;
   has_more: boolean;
+  /** Send back as `cursor` for the next page; absent on older API versions. */
+  next_cursor?: string | null;
 }
 
 export interface SavedJobResponse {

@@ -1,8 +1,9 @@
 import { useFocusEffect } from "expo-router";
-import { useCallback, useState, type ReactNode } from "react";
+import { useCallback, useRef, useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
   FlatList,
+  Keyboard,
   Pressable,
   StyleSheet,
   Text,
@@ -19,6 +20,7 @@ import { t } from "../../../i18n";
 import { ApiError, type JobSearchResult, type SavedJobResponse } from "@/services/contract";
 
 import type { ApplyTarget } from "../domain/apply";
+import { appendNewResults } from "../domain/results";
 import ApplyActions, { type ApplyHandlers } from "./ApplyActions";
 import EmailApplicationModal from "./EmailApplicationModal";
 import SavedJobCard from "./SavedJobCard";
@@ -29,7 +31,14 @@ type SearchState =
   | { status: "idle" }
   | { status: "loading" }
   | { status: "error"; message: string }
-  | { status: "success"; results: JobSearchResult[]; page: number; hasMore: boolean };
+  | {
+      status: "success";
+      results: JobSearchResult[];
+      nextCursor: string | null;
+      // What these results were searched with; the fields may since have changed.
+      query: string;
+      location: string;
+    };
 
 const apiClient = new ApiClient();
 
@@ -50,6 +59,8 @@ export default function JobSearchScreen() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [moreError, setMoreError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  // Replies to a superseded search are ignored.
+  const searchRequest = useRef(0);
 
   const jobs = useJobApplications({
     apiClient,
@@ -71,52 +82,85 @@ export default function JobSearchScreen() {
     }, [loadSaved]),
   );
 
-  async function handleSearch(page = 1) {
-    if (query.trim() === "" || loadingMore) {
+  function fetchPage(what: string, where: string, cursor?: string) {
+    return apiClient.searchJobs(
+      isGuest ? undefined : accessToken,
+      what,
+      where !== "" ? where : undefined,
+      undefined,
+      1,
+      20,
+      isGuest && guestId !== null ? guestId : undefined,
+      cursor,
+    );
+  }
+
+  // Returns the message to show, or null when the session has ended.
+  function searchFailure(err: unknown): string | null {
+    if (err instanceof ApiError && err.status === 401) {
+      void handleUnauthorized();
+      return null;
+    }
+    return err instanceof Error ? err.message : t("jobSearch.error");
+  }
+
+  async function handleSearch() {
+    const what = query.trim();
+    const where = location.trim();
+    if (what === "") {
       return;
     }
-    // A new search shows only the button's loader; further pages keep the list.
+    Keyboard.dismiss();
+    const request = ++searchRequest.current;
     setMoreError(null);
-    if (page === 1) {
-      setSearchState({ status: "loading" });
-    } else {
-      setLoadingMore(true);
-    }
+    setLoadingMore(false);
+    // A new search shows only the button's loader.
+    setSearchState({ status: "loading" });
     try {
-      const response = await apiClient.searchJobs(
-        isGuest ? undefined : accessToken,
-        query.trim(),
-        location.trim() !== "" ? location.trim() : undefined,
-        undefined,
-        page,
-        20,
-        isGuest && guestId !== null ? guestId : undefined,
-      );
-      setSearchState({
-        status: "success",
-        results:
-          page === 1
-            ? response.results
-            : [
-                ...(searchState.status === "success" ? searchState.results : []),
-                ...response.results,
-              ],
-        page,
-        hasMore: response.has_more,
-      });
+      const response = await fetchPage(what, where);
+      if (request === searchRequest.current) {
+        setSearchState({
+          status: "success",
+          results: response.results,
+          nextCursor: response.next_cursor ?? null,
+          query: what,
+          location: where,
+        });
+      }
     } catch (err) {
-      if (err instanceof ApiError && err.status === 401) {
-        void handleUnauthorized();
-      } else {
-        const message = err instanceof Error ? err.message : t("jobSearch.error");
-        if (page === 1) {
-          setSearchState({ status: "error", message });
-        } else {
-          setMoreError(message);
-        }
+      const message = searchFailure(err);
+      if (message !== null && request === searchRequest.current) {
+        setSearchState({ status: "error", message });
+      }
+    }
+  }
+
+  async function handleLoadMore() {
+    if (searchState.status !== "success" || searchState.nextCursor === null || loadingMore) {
+      return;
+    }
+    const shown = searchState;
+    const request = searchRequest.current;
+    setMoreError(null);
+    setLoadingMore(true);
+    try {
+      const response = await fetchPage(shown.query, shown.location, searchState.nextCursor);
+      if (request === searchRequest.current) {
+        setSearchState({
+          ...shown,
+          results: appendNewResults(shown.results, response.results),
+          nextCursor: response.next_cursor ?? null,
+        });
+      }
+    } catch (err) {
+      const message = searchFailure(err);
+      if (message !== null && request === searchRequest.current) {
+        setMoreError(message);
       }
     } finally {
-      setLoadingMore(false);
+      if (request === searchRequest.current) {
+        setLoadingMore(false);
+      }
     }
   }
 
@@ -182,10 +226,12 @@ export default function JobSearchScreen() {
             <View style={styles.viewRow}>
               {(["results", "saved"] as const).map((option) => {
                 const selected = view === option;
-                const label =
-                  option === "results"
-                    ? t("apply.searchTab")
-                    : t("apply.savedTab", { count: savedItems.length });
+                // No count until the list has loaded: "0" would be a false statement.
+                const savedLabel =
+                  jobs.saved.status === "success"
+                    ? t("apply.savedTab", { count: savedItems.length })
+                    : t("apply.savedTabPending");
+                const label = option === "results" ? t("apply.searchTab") : savedLabel;
                 return (
                   <Pressable
                     key={option}
@@ -243,7 +289,7 @@ export default function JobSearchScreen() {
                     <TextInput
                       value={query}
                       onChangeText={setQuery}
-                      onSubmitEditing={() => void handleSearch(1)}
+                      onSubmitEditing={() => void handleSearch()}
                       returnKeyType="search"
                       accessibilityLabel={t("jobSearch.searchPlaceholder")}
                       placeholder={t("jobSearch.searchPlaceholder")}
@@ -269,7 +315,7 @@ export default function JobSearchScreen() {
                     <TextInput
                       value={location}
                       onChangeText={setLocation}
-                      onSubmitEditing={() => void handleSearch(1)}
+                      onSubmitEditing={() => void handleSearch()}
                       returnKeyType="search"
                       accessibilityLabel={t("jobSearch.locationPlaceholder")}
                       placeholder={t("jobSearch.locationPlaceholder")}
@@ -282,7 +328,7 @@ export default function JobSearchScreen() {
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel="Search jobs"
-                  onPress={() => void handleSearch(1)}
+                  onPress={() => void handleSearch()}
                   disabled={searchState.status === "loading"}
                   style={({ pressed }) => [
                     styles.primaryButton,
@@ -403,7 +449,9 @@ export default function JobSearchScreen() {
           );
         }}
         ListFooterComponent={
-          view === "results" && searchState.status === "success" && searchState.hasMore ? (
+          view === "results" &&
+          searchState.status === "success" &&
+          searchState.nextCursor !== null ? (
             <View>
               {moreError !== null && (
                 <View
@@ -418,7 +466,7 @@ export default function JobSearchScreen() {
                 accessibilityLabel="Load more results"
                 accessibilityState={{ busy: loadingMore }}
                 disabled={loadingMore}
-                onPress={() => void handleSearch(searchState.page + 1)}
+                onPress={() => void handleLoadMore()}
                 style={({ pressed }) => [
                   styles.secondaryButton,
                   { backgroundColor: colors.surfaceRaised },

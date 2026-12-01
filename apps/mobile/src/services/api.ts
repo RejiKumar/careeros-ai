@@ -699,6 +699,7 @@ export class ApiClient {
     page?: number,
     limit?: number,
     guestId?: string,
+    cursor?: string,
   ): Promise<JobSearchResponse> {
     return this.jsonRequest<JobSearchResponse>(
       "/api/v1/job-search/search",
@@ -711,6 +712,7 @@ export class ApiClient {
         source: source !== undefined && source !== "" ? source : null,
         page: page ?? 1,
         limit: limit ?? 20,
+        ...(cursor !== undefined ? { cursor } : {}),
       },
     );
   }

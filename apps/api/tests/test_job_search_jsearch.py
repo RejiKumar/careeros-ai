@@ -78,7 +78,6 @@ def test_request_contract_is_pinned() -> None:
     params = dict(request.url.params)
     assert params == {
         "query": "python developer in Bengaluru",
-        "page": "2",
         "num_pages": "1",
         "country": "in",
         "date_posted": "all",
@@ -95,7 +94,8 @@ def test_empty_query_defaults_and_no_location() -> None:
 
     params = dict(captured[0].url.params)
     assert params["query"] == "software"
-    assert params["page"] == "1"
+    assert "page" not in params
+    assert "cursor" not in params
 
 
 def test_normalises_results() -> None:
@@ -278,3 +278,75 @@ def test_default_countries_are_india() -> None:
 
     assert settings.jsearch_country == "in"
     assert settings.adzuna_country == "in"
+
+
+def test_next_page_uses_the_cursor_from_the_previous_response() -> None:
+    payload = {"data": {"jobs": [_item()], "cursor": "abc=="}}
+    provider, captured = _provider(lambda r: httpx.Response(200, json=payload))
+
+    first = provider.search_page("python", None, None, page=1, limit=20)
+    provider.search_page("python", None, None, page=1, limit=20, cursor=first.next_cursor)
+
+    assert first.next_cursor == "abc=="
+    assert captured[1].url.params["cursor"] == "abc=="
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [{"data": {"jobs": [], "cursor": "abc"}}, {"data": [_item()]}, {"data": {"jobs": [_item()]}}],
+)
+def test_no_cursor_when_there_is_no_further_page(payload: dict) -> None:
+    provider, _ = _provider(lambda r: httpx.Response(200, json=payload))
+
+    assert provider.search_page("python", None, None, page=1, limit=20).next_cursor is None
+
+
+def test_fallback_keeps_later_pages_on_the_same_provider() -> None:
+    payload = {"data": {"jobs": [_item()], "cursor": "c2"}}
+    primary, captured = _provider(lambda r: httpx.Response(200, json=payload))
+    second = _StubPages(count=2)
+    both = FallbackJobSearchProvider(primary, second, cooldown=ProviderCooldown())
+
+    first = both.search_page("python", None, None, 1, 20)
+    both.search_page("python", None, None, 1, 20, first.next_cursor)
+
+    assert first.next_cursor == "p:c2"
+    assert captured[-1].url.params["cursor"] == "c2"
+    assert second.pages == []
+
+
+def test_fallback_pages_by_number_when_it_served_the_first_page() -> None:
+    primary, captured = _provider(lambda r: httpx.Response(500))
+    second = _StubPages(count=2)
+    both = FallbackJobSearchProvider(primary, second, cooldown=ProviderCooldown())
+
+    first = both.search_page("python", None, None, 1, 2)
+    both.search_page("python", None, None, 1, 2, first.next_cursor)
+
+    assert first.next_cursor == "f:2"
+    assert second.pages == [1, 2]
+    assert len(captured) == 1
+
+
+class _StubPages(JobSearchProvider):
+    def __init__(self, count: int) -> None:
+        self.count = count
+        self.pages: list[int] = []
+
+    def search(
+        self, query: str, location: str | None, source: str | None, page: int, limit: int
+    ) -> list[JobSearchResult]:
+        self.pages.append(page)
+        return [
+            JobSearchResult(
+                id=f"{page}-{i}",
+                title="Developer",
+                company="Acme",
+                location="Kochi",
+                source="stub",
+                url="https://example.org",
+                description="",
+                skills=[],
+            )
+            for i in range(self.count)
+        ]
