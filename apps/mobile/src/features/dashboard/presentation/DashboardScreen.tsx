@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -24,6 +24,7 @@ import ScreenHeader from "@/ui/ScreenHeader";
 import ScoreRing from "@/ui/ScoreRing";
 import AdBanner from "@/ui/AdBanner";
 import en, { t } from "../../../i18n";
+import { useScrollTop } from "@/ui/useScrollTop";
 
 const LEVEL_NAMES = en.levels;
 
@@ -110,6 +111,7 @@ const apiClient = new ApiClient();
 export default function DashboardScreen() {
   const router = useRouter();
   const { theme } = useTheme();
+  const scrollTopRef = useScrollTop<ScrollView>();
   const { colors } = theme;
   const {
     session,
@@ -129,18 +131,27 @@ export default function DashboardScreen() {
 
   const isGuest = authStatus === "guest";
   const accessToken = session?.access_token;
+  const owner = isGuest ? guestId : (session?.user?.id ?? accessToken);
+  // Whose data is on screen. It stays visible while the same owner's data refreshes.
+  const shownFor = useRef<string | null | undefined>(null);
 
   const load = useCallback(async () => {
+    const hasData = () => owner !== undefined && shownFor.current === owner;
     if (isGuest && guestId !== null) {
-      setState({ status: "loading" });
+      if (!hasData()) {
+        setState({ status: "loading" });
+      }
       try {
         const data = await apiClient.getDashboard(undefined, guestId);
+        shownFor.current = owner;
         setState({ status: "success", data });
       } catch (err) {
-        setState({
-          status: "error",
-          message: err instanceof Error ? err.message : t("dashboard.couldNotLoad"),
-        });
+        if (!hasData()) {
+          setState({
+            status: "error",
+            message: err instanceof Error ? err.message : t("dashboard.couldNotLoad"),
+          });
+        }
       }
       return;
     }
@@ -148,21 +159,24 @@ export default function DashboardScreen() {
       void handleUnauthorized();
       return;
     }
-    setState({ status: "loading" });
+    if (!hasData()) {
+      setState({ status: "loading" });
+    }
     try {
       const data = await apiClient.getDashboard(accessToken);
+      shownFor.current = owner;
       setState({ status: "success", data });
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
         void handleUnauthorized();
-      } else {
+      } else if (!hasData()) {
         setState({
           status: "error",
           message: err instanceof Error ? err.message : t("dashboard.couldNotLoad"),
         });
       }
     }
-  }, [isGuest, guestId, accessToken, handleUnauthorized]);
+  }, [isGuest, guestId, accessToken, owner, handleUnauthorized]);
 
   useFocusEffect(
     useCallback(() => {
@@ -233,6 +247,7 @@ export default function DashboardScreen() {
   return (
     <AppBackground>
       <ScrollView
+        ref={scrollTopRef}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
@@ -410,7 +425,7 @@ export default function DashboardScreen() {
                   )}
                 </View>
                 <Text style={[styles.missionXp, { color: colors.primaryStrong }]}>
-                  +{mission.xp_reward} XP
+                  {mission.xp_reward > 0 ? `+${mission.xp_reward} XP` : ""}
                 </Text>
               </View>
             ))}

@@ -18,15 +18,16 @@ interface Options {
   onUnauthorized: () => void;
 }
 
-// Saved jobs, applying, emailing and tracking for the job search screen.
+// Saved jobs, applying and emailing for the job search screen.
 export function useJobApplications({ apiClient, accessToken, guestId, onUnauthorized }: Options) {
   const [saved, setSaved] = useState<SavedState>({ status: "loading" });
   const [contacts, setContacts] = useState<JobContacts>({});
-  const [trackedIds, setTrackedIds] = useState<Set<string>>(new Set());
   const [actionError, setActionError] = useState<string | null>(null);
   const [emailing, setEmailing] = useState<{ job: ApplyTarget; name: string | null } | null>(null);
   const [preparingId, setPreparingId] = useState<string | null>(null);
-  const trackingIds = useRef(new Set<string>());
+  const [savingIds, setSavingIds] = useState<Set<string>>(new Set());
+  const [removingId, setRemovingId] = useState<string | null>(null);
+  const saving = useRef(new Set<string>());
   const preparing = useRef(false);
 
   const fail = useCallback(
@@ -55,15 +56,14 @@ export function useJobApplications({ apiClient, accessToken, guestId, onUnauthor
         onUnauthorized();
       }
     }
-    try {
-      const applications = await apiClient.listApplications(accessToken, undefined, guestId);
-      setTrackedIds(new Set(applications.flatMap((a) => (a.job_id ? [a.job_id] : []))));
-    } catch {
-      // Tracker state only changes a button label; the tracker screen reports errors.
-    }
   }, [apiClient, accessToken, guestId, onUnauthorized]);
 
   async function save(job: ApplyTarget) {
+    if (saving.current.has(job.jobId)) {
+      return;
+    }
+    saving.current.add(job.jobId);
+    setSavingIds(new Set(saving.current));
     try {
       const row = await apiClient.saveJob(
         accessToken,
@@ -87,10 +87,14 @@ export function useJobApplications({ apiClient, accessToken, guestId, onUnauthor
       setActionError(null);
     } catch (err) {
       fail(err, t("jobSearch.saveError"));
+    } finally {
+      saving.current.delete(job.jobId);
+      setSavingIds(new Set(saving.current));
     }
   }
 
   async function remove(jobId: string) {
+    setRemovingId(jobId);
     try {
       await apiClient.deleteSavedJob(accessToken, jobId, guestId);
       setSaved((prev) =>
@@ -101,6 +105,8 @@ export function useJobApplications({ apiClient, accessToken, guestId, onUnauthor
       setActionError(null);
     } catch (err) {
       fail(err, t("apply.removeError"));
+    } finally {
+      setRemovingId(null);
     }
   }
 
@@ -114,34 +120,6 @@ export function useJobApplications({ apiClient, accessToken, guestId, onUnauthor
       setActionError(null);
     } catch {
       setActionError(t("apply.openError"));
-    }
-  }
-
-  // Only ever called from an explicit tap: opening a link or mail app is not
-  // proof that the user applied.
-  async function track(job: ApplyTarget) {
-    if (trackedIds.has(job.jobId) || trackingIds.current.has(job.jobId)) {
-      return;
-    }
-    trackingIds.current.add(job.jobId);
-    try {
-      await apiClient.createApplication(
-        accessToken,
-        {
-          job_id: job.jobId,
-          job_title: job.title,
-          company: job.company,
-          url: job.url,
-          status: "applied",
-        },
-        guestId,
-      );
-      setTrackedIds((prev) => new Set([...prev, job.jobId]));
-      setActionError(null);
-    } catch (err) {
-      fail(err, t("apply.trackError"));
-    } finally {
-      trackingIds.current.delete(job.jobId);
     }
   }
 
@@ -171,7 +149,8 @@ export function useJobApplications({ apiClient, accessToken, guestId, onUnauthor
   return {
     saved,
     contacts,
-    trackedIds,
+    savingIds,
+    removingId,
     actionError,
     emailing,
     preparingId,
@@ -179,7 +158,6 @@ export function useJobApplications({ apiClient, accessToken, guestId, onUnauthor
     save,
     remove,
     apply,
-    track,
     startEmail,
     stopEmail: () => setEmailing(null),
   };

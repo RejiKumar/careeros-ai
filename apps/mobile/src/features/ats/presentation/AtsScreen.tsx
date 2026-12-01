@@ -26,8 +26,11 @@ import ScoreRing from "@/ui/ScoreRing";
 import ScreenHeader from "@/ui/ScreenHeader";
 
 import { t } from "../../../i18n";
+import { useScrollTop } from "@/ui/useScrollTop";
 
 const MAX_JD_CHARS = 50_000;
+// Matches the API: shorter text cannot be a job description.
+const MIN_JD_CHARS = 30;
 
 type CheckState =
   | { status: "loading" }
@@ -52,6 +55,7 @@ const apiClient = new ApiClient();
 export default function AtsScreen() {
   const router = useRouter();
   const { theme } = useTheme();
+  const scrollTopRef = useScrollTop<ScrollView>();
   const { colors } = theme;
   const { session, guestId, status: authStatus, handleUnauthorized } = useAuth();
   const isGuest = authStatus === "guest";
@@ -140,7 +144,7 @@ export default function AtsScreen() {
 
   async function handleKeywords() {
     const text = jobDescription.trim();
-    if (resumeId === null || text === "") {
+    if (resumeId === null || text.length < MIN_JD_CHARS) {
       return;
     }
     const request = ++keywordRequest.current;
@@ -157,14 +161,18 @@ export default function AtsScreen() {
     }
   }
 
-  const keywordDisabled =
-    keywords.status === "loading" || resumeId === null || jobDescription.trim() === "";
+  const tooShort = jobDescription.trim().length < MIN_JD_CHARS;
+  const keywordDisabled = keywords.status === "loading" || resumeId === null || tooShort;
   const card = [styles.card, { backgroundColor: colors.surface, borderColor: colors.border }];
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <KeyboardAvoidingView behavior="padding" style={styles.container}>
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <ScrollView
+          ref={scrollTopRef}
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+        >
           <ScreenHeader
             eyebrow={t("ats.eyebrow")}
             title={t("ats.title")}
@@ -293,6 +301,11 @@ export default function AtsScreen() {
                     },
                   ]}
                 />
+                {tooShort && jobDescription.trim() !== "" && (
+                  <Text style={[styles.note, { color: colors.textSecondary }]}>
+                    {t("ats.tooShort", { min: MIN_JD_CHARS })}
+                  </Text>
+                )}
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={t("ats.keywordButton")}

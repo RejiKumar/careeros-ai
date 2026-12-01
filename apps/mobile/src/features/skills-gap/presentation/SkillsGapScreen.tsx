@@ -15,6 +15,7 @@ import {
   type JobDescriptionResponse,
   type ResumeResponse,
 } from "@/services/contract";
+import { useScrollTop } from "@/ui/useScrollTop";
 
 type AnalysisState =
   | { status: "idle" }
@@ -32,6 +33,7 @@ const apiClient = new ApiClient();
 export default function SkillsGapScreen() {
   const router = useRouter();
   const { theme } = useTheme();
+  const scrollTopRef = useScrollTop<ScrollView>();
   const { colors } = theme;
   const { session, guestId, status: authStatus, handleUnauthorized } = useAuth();
   const insets = useSafeAreaInsets();
@@ -149,6 +151,7 @@ export default function SkillsGapScreen() {
   return (
     <AppBackground>
       <ScrollView
+        ref={scrollTopRef}
         contentContainerStyle={[styles.scrollContent, { paddingTop: insets.top + 12 }]}
         keyboardShouldPersistTaps="handled"
       >

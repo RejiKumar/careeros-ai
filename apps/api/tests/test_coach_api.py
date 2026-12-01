@@ -182,7 +182,7 @@ def test_send_message_provider_failure_returns_502_and_saves_user_message() -> N
         headers=_AUTH,
     )
 
-    assert response.status_code == 502
+    assert response.status_code == 503
     saved = clients.service_client._rows["coach_messages"]
     assert [row["role"] for row in saved] == ["user"]
     assert saved[0]["content"] == "Ask away."

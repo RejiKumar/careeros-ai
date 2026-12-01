@@ -95,6 +95,69 @@ describe("MissionsScreen", () => {
     await waitFor(() => expect(getByText(/you earned 25 XP/)).toBeOnTheScreen());
   });
 
+  it("disables a mission already completed today and labels it Completed", async () => {
+    mockGetMissionProgress.mockResolvedValue({
+      ...progress,
+      completions: [
+        {
+          mission_id: "m1",
+          mission_key: "",
+          completed_on: new Date().toISOString().slice(0, 10),
+          xp_awarded: 25,
+        },
+      ],
+    });
+
+    const view = await render(
+      <ThemeProvider>
+        <MissionsScreen />
+      </ThemeProvider>,
+    );
+
+    await waitFor(() => expect(view.getByText("Completed")).toBeOnTheScreen());
+    expect(view.getByLabelText("Import your resume completed")).toBeDisabled();
+  });
+
+  it("allows a mission completed on an earlier day again", async () => {
+    mockGetMissionProgress.mockResolvedValue({
+      ...progress,
+      completions: [
+        { mission_id: "m1", mission_key: "", completed_on: "2020-01-01", xp_awarded: 25 },
+      ],
+    });
+
+    const view = await render(
+      <ThemeProvider>
+        <MissionsScreen />
+      </ThemeProvider>,
+    );
+
+    await waitFor(() => expect(view.getByText("Complete")).toBeOnTheScreen());
+  });
+
+  it("does not announce zero XP", async () => {
+    mockListMissions.mockResolvedValue([{ ...missions[0]!, xp_reward: 0 }]);
+    mockCompleteMission.mockResolvedValue({
+      mission_key: "import_resume",
+      xp_awarded: 0,
+      new_total_xp: 0,
+      already_completed: false,
+    });
+    const view = await render(
+      <ThemeProvider>
+        <MissionsScreen />
+      </ThemeProvider>,
+    );
+    await waitFor(() =>
+      expect(view.getByLabelText("Complete Import your resume")).toBeOnTheScreen(),
+    );
+
+    fireEvent.press(view.getByLabelText("Complete Import your resume"));
+
+    await waitFor(() => expect(view.getByText("Mission complete.")).toBeOnTheScreen());
+    expect(view.queryByText(/0 XP\./)).toBeNull();
+  });
+
   it("shows an error state when loading fails", async () => {
     mockGetMissionProgress.mockRejectedValue(new ApiError(500, "Server error", null));
 

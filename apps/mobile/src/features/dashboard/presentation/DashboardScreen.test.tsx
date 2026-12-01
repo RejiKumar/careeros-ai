@@ -1,4 +1,4 @@
-import { fireEvent, render, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
 
 import { ThemeProvider } from "@/lib/theme";
 import { ApiError, type DashboardResponse } from "@/services/contract";
@@ -8,10 +8,13 @@ import DashboardScreen from "./DashboardScreen";
 const mockPush = jest.fn();
 const mockGetDashboard = jest.fn();
 const mockHandleUnauthorized = jest.fn();
+// The screen registers its data reload last, so this is the reload on focus.
+let mockFocus: (() => void) | null = null;
 
 jest.mock("expo-router", () => ({
   useRouter: () => ({ push: mockPush, back: jest.fn() }),
   useFocusEffect: (callback: () => void) => {
+    mockFocus = callback;
     const React = jest.requireActual("react");
     React.useEffect(callback, [callback]);
   },
@@ -104,6 +107,26 @@ describe("DashboardScreen", () => {
     fireEvent.press(getByLabelText("Retry loading dashboard"));
 
     await waitFor(() => expect(getByText("82")).toBeOnTheScreen());
+  });
+
+  it("keeps the data on screen while refreshing on a later visit", async () => {
+    const view = await render(
+      <ThemeProvider>
+        <DashboardScreen />
+      </ThemeProvider>,
+    );
+    await waitFor(() => expect(view.getByText("82")).toBeOnTheScreen());
+
+    mockGetDashboard.mockReturnValue(new Promise(() => {}));
+    await act(async () => mockFocus?.());
+
+    expect(view.getByText("82")).toBeOnTheScreen();
+    expect(view.queryByLabelText("Loading dashboard")).toBeNull();
+
+    mockGetDashboard.mockRejectedValue(new ApiError(503, "Unavailable", null));
+    await act(async () => mockFocus?.());
+
+    expect(view.getByText("82")).toBeOnTheScreen();
   });
 
   it("signs out the user when the API returns 401", async () => {

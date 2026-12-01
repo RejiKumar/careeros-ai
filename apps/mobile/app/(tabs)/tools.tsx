@@ -13,6 +13,7 @@ import { LoginRequiredBanner } from "@/ui/LoginRequired";
 import ScreenHeader from "@/ui/ScreenHeader";
 
 import { t } from "../../src/i18n";
+import { useScrollTop } from "@/ui/useScrollTop";
 
 interface ToolItem {
   key: string;
@@ -87,6 +88,7 @@ const TOOLS: ToolItem[] = [
 export default function ToolsScreen() {
   const router = useRouter();
   const { theme } = useTheme();
+  const scrollTopRef = useScrollTop<ScrollView>();
   const { colors } = theme;
   const { status: authStatus } = useAuth();
   const [lockedRoute, setLockedRoute] = useState<string | null>(null);
@@ -95,7 +97,11 @@ export default function ToolsScreen() {
 
   return (
     <AppBackground>
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        ref={scrollTopRef}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
         <ScreenHeader
           eyebrow={t("tools.eyebrow")}
           title={t("tools.title")}

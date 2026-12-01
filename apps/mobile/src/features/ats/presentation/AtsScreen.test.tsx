@@ -89,7 +89,7 @@ describe("AtsScreen", () => {
 
     await fireEvent.changeText(
       await view.findByLabelText("Job description"),
-      "Python and Kubernetes",
+      "Backend role needing Python and Kubernetes.",
     );
     await userEvent.press(view.getByLabelText("Check keywords"));
 
@@ -104,10 +104,23 @@ describe("AtsScreen", () => {
     );
     const view = await renderScreen();
 
-    await fireEvent.changeText(await view.findByLabelText("Job description"), "Python");
+    await fireEvent.changeText(
+      await view.findByLabelText("Job description"),
+      "Backend role needing Python and Kubernetes.",
+    );
     await userEvent.press(view.getByLabelText("Check keywords"));
 
     expect(await view.findByText(/3 free AI actions/)).toBeTruthy();
+  });
+
+  it("does not check text that is too short to be a job description", async () => {
+    const view = await renderScreen();
+
+    await fireEvent.changeText(await view.findByLabelText("Job description"), "js");
+    await userEvent.press(view.getByLabelText("Check keywords"));
+
+    expect(view.getByText(/Paste at least 30 characters/)).toBeTruthy();
+    expect(mockCheckKeywords).not.toHaveBeenCalled();
   });
 
   it("asks for a resume when there is none", async () => {

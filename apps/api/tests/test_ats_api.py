@@ -183,6 +183,15 @@ def test_blank_job_description_is_rejected() -> None:
     assert _keywords(client, "any", text="  ").status_code == 422
 
 
+def test_too_short_text_is_rejected_without_calling_the_ai() -> None:
+    provider = FakeProvider()
+    client, _ = _make(provider)
+    resume_id = _import(client)
+
+    assert _keywords(client, resume_id, text="js").status_code == 422
+    assert provider.keyword_calls == []
+
+
 def test_text_without_keywords_is_reported_and_not_charged() -> None:
     provider = FakeProvider()
     provider.keywords = ["Invented Skill"]
@@ -205,7 +214,7 @@ def test_provider_failure_is_a_safe_error() -> None:
 
     response = _keywords(client, resume_id)
 
-    assert response.status_code == 502
+    assert response.status_code == 503
     assert response.json()["error"]["code"] == "ai_provider_error"
 
 

@@ -129,7 +129,7 @@ def test_import_provider_failure_rolls_back() -> None:
 
     response = _import(client)
 
-    assert response.status_code == 502
+    assert response.status_code == 503
     assert response.json()["error"]["code"] == "ai_provider_error"
     assert clients.service_client.table("resumes").rows == []
     assert clients.service_client.table("resume_versions").rows == []

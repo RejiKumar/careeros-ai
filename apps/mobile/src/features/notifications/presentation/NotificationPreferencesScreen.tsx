@@ -19,6 +19,7 @@ import { ApiError } from "@/services/contract";
 import type { NotificationPreferenceResponse } from "@/services/contract";
 import AppBackground from "@/ui/AppBackground";
 import ScreenHeader from "@/ui/ScreenHeader";
+import { useScrollTop } from "@/ui/useScrollTop";
 
 type Frequency = "instant" | "daily" | "weekly";
 
@@ -32,6 +33,7 @@ const apiClient = new ApiClient();
 export default function NotificationPreferencesScreen() {
   const router = useRouter();
   const { theme } = useTheme();
+  const scrollTopRef = useScrollTop<ScrollView>();
   const { colors } = theme;
   const { session, guestId, status: authStatus, handleUnauthorized } = useAuth();
 
@@ -149,7 +151,10 @@ export default function NotificationPreferencesScreen() {
 
   return (
     <AppBackground>
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      <ScrollView
+        ref={scrollTopRef}
+        contentContainerStyle={styles.scrollContent}
+      >
         <ScreenHeader eyebrow={t("notifications.eyebrow")} title={t("notifications.title")} />
 
         <View

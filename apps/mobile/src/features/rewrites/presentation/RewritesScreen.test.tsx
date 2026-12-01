@@ -19,6 +19,7 @@ const mockHandleUnauthorized = jest.fn();
 jest.mock("expo-router", () => ({
   useRouter: () => ({ push: mockPush, back: mockBack }),
   useLocalSearchParams: () => ({ resumeId: "r1" }),
+  useFocusEffect: jest.fn(),
 }));
 
 jest.mock("@/lib/auth", () => ({

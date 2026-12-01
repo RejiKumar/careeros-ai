@@ -49,7 +49,7 @@ class KeywordAiError(AppError):
         super().__init__(
             code="ai_provider_error",
             message="Keywords could not be checked right now. Please try again.",
-            status_code=status.HTTP_502_BAD_GATEWAY,
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
         )
 
 

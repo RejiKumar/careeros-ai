@@ -78,6 +78,29 @@ describe("ApiClient auth refresh", () => {
     expect(mockFetch).toHaveBeenCalledTimes(1);
   });
 
+  it("never shows a gateway's own error text to the user", async () => {
+    mockFetch.mockResolvedValueOnce(
+      jsonResponse(502, { detail: "The origin web server returned an invalid response." }),
+    );
+
+    const client = new ApiClient("http://test");
+
+    await expect(client.getMe("token")).rejects.toMatchObject({
+      status: 502,
+      message: "The service is temporarily unavailable. Please try again.",
+    });
+  });
+
+  it("keeps the API's own message on a server error", async () => {
+    mockFetch.mockResolvedValueOnce(
+      jsonResponse(503, { error: { code: "ai_provider_error", message: "Please try again." } }),
+    );
+
+    const client = new ApiClient("http://test");
+
+    await expect(client.getMe("token")).rejects.toMatchObject({ message: "Please try again." });
+  });
+
   it("saves a job using the API's job_title contract with non-null company and url", async () => {
     mockFetch.mockResolvedValueOnce(jsonResponse(201, { job_id: "j1" }));
 

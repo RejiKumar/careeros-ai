@@ -48,7 +48,7 @@ class NotificationSendError(AppError):
         super().__init__(
             code="notification_send_error",
             message="Could not send notification. Please try again.",
-            status_code=status.HTTP_502_BAD_GATEWAY,
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
         )
 
 

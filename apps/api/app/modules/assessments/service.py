@@ -28,7 +28,7 @@ class AssessmentAiError(AppError):
         super().__init__(
             code="ai_provider_error",
             message="The resume could not be assessed right now. Please try again.",
-            status_code=status.HTTP_502_BAD_GATEWAY,
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
         )
 
 

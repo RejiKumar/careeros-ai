@@ -53,6 +53,8 @@ import type {
   AtsCheckResponse,
   AtsKeywordResponse,
 } from "./contract";
+
+import { t } from "../i18n";
 import { ApiError } from "./contract";
 import { toCareerPath } from "./careerPath";
 import { toGapAnalysis, toGapAnalysisHistory } from "./gapAnalysis";
@@ -139,8 +141,13 @@ export class ApiClient {
 
     if (!response.ok) {
       const envelope = body as ApiErrorEnvelope;
-      const message =
-        envelope?.error?.message ?? envelope?.detail ?? `Request failed (${response.status}).`;
+      // A 5xx without our error envelope comes from a proxy or gateway: its text
+      // describes infrastructure and must not be shown to the user.
+      const fallback =
+        response.status >= 500
+          ? t("common.serviceUnavailable")
+          : (envelope?.detail ?? `Request failed (${response.status}).`);
+      const message = envelope?.error?.message ?? fallback;
       throw new ApiError(response.status, message, envelope?.error?.code ?? null);
     }
 

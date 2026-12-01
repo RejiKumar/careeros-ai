@@ -104,7 +104,7 @@ def test_generate_maps_provider_failure_to_bad_gateway() -> None:
         headers=_AUTH,
     )
 
-    assert failing_resume.status_code == 502
+    assert failing_resume.status_code == 503
     assert failing_resume.json()["error"]["code"] == "ai_provider_error"
 
 

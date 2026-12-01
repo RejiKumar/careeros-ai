@@ -1,5 +1,5 @@
 import { useFocusEffect } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -25,6 +25,7 @@ import { getSupabaseClient } from "@/services/supabase";
 import AchievementsSection from "@/features/achievements/presentation/AchievementsSection";
 import AppBackground from "@/ui/AppBackground";
 import ScreenHeader from "@/ui/ScreenHeader";
+import { useScrollTop } from "@/ui/useScrollTop";
 
 type ProfileState =
   | { status: "loading" }
@@ -40,6 +41,7 @@ const apiClient = new ApiClient();
 
 export default function ProfileScreen() {
   const { theme } = useTheme();
+  const scrollTopRef = useScrollTop<ScrollView>();
   const { colors } = theme;
   const { session, guestId, status: authStatus, signOut, handleUnauthorized } = useAuth();
 
@@ -50,14 +52,21 @@ export default function ProfileScreen() {
   const [deleting, setDeleting] = useState(false);
   const [resetting, setResetting] = useState(false);
   const [resetMessage, setResetMessage] = useState<string | null>(null);
+  const owner = isGuest ? guestId : (session?.user?.id ?? accessToken);
+  // Whose profile is on screen. It stays visible while the same one refreshes.
+  const shownFor = useRef<string | null | undefined>(null);
 
   const load = useCallback(async () => {
-    setState({ status: "loading" });
+    const hasData = () => owner !== undefined && shownFor.current === owner;
+    if (!hasData()) {
+      setState({ status: "loading" });
+    }
     try {
       if (isGuest) {
         const aiUsage = await apiClient
           .getAiUsage(undefined, guestId ?? undefined)
           .catch(() => null);
+        shownFor.current = owner;
         setState({
           status: "success",
           user: { id: guestId ?? "guest", email: "Guest User", role: "guest" },
@@ -75,18 +84,19 @@ export default function ProfileScreen() {
         apiClient.getEntitlements(accessToken).catch(() => null),
         apiClient.getAiUsage(accessToken).catch(() => null),
       ]);
+      shownFor.current = owner;
       setState({ status: "success", user, entitlements, aiUsage });
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
         void handleUnauthorized();
-      } else {
+      } else if (!hasData()) {
         setState({
           status: "error",
           message: err instanceof Error ? err.message : t("profile.couldNotLoad"),
         });
       }
     }
-  }, [accessToken, guestId, isGuest, handleUnauthorized]);
+  }, [accessToken, guestId, isGuest, owner, handleUnauthorized]);
 
   useFocusEffect(
     useCallback(() => {
@@ -184,7 +194,10 @@ export default function ProfileScreen() {
 
   return (
     <AppBackground>
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      <ScrollView
+        ref={scrollTopRef}
+        contentContainerStyle={styles.scrollContent}
+      >
         <ScreenHeader eyebrow={t("profile.eyebrow")} title={t("profile.title")} />
 
         <View

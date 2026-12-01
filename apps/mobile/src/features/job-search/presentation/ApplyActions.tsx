@@ -11,24 +11,20 @@ type Colors = ReturnType<typeof useTheme>["theme"]["colors"];
 export interface ApplyHandlers {
   onApply: (job: ApplyTarget) => void;
   onEmail: (job: ApplyTarget) => void;
-  onTrack: (job: ApplyTarget) => void;
 }
 
 interface ApplyActionsProps extends ApplyHandlers {
   job: ApplyTarget;
   colors: Colors;
-  isTracked: boolean;
   isPreparingEmail: boolean;
 }
 
 export default function ApplyActions({
   job,
   colors,
-  isTracked,
   isPreparingEmail,
   onApply,
   onEmail,
-  onTrack,
 }: ApplyActionsProps) {
   const canApply = isWebUrl(job.url);
   return (
@@ -61,23 +57,6 @@ export default function ApplyActions({
           <Text style={[styles.text, { color: colors.primaryStrong }]}>{t("apply.emailHr")}</Text>
         </Pressable>
       </View>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={isTracked ? t("apply.tracked") : t("apply.track")}
-        accessibilityState={{ disabled: isTracked }}
-        disabled={isTracked}
-        onPress={() => onTrack(job)}
-        style={styles.trackButton}
-      >
-        <Ionicons
-          name={isTracked ? "checkmark-circle" : "add-circle-outline"}
-          size={16}
-          color={colors.textSecondary}
-        />
-        <Text style={[styles.text, { color: colors.textSecondary }]}>
-          {isTracked ? t("apply.tracked") : t("apply.track")}
-        </Text>
-      </Pressable>
     </View>
   );
 }
@@ -99,13 +78,6 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     minHeight: 44,
     paddingHorizontal: 8,
-  },
-  trackButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-    minHeight: 44,
   },
   text: {
     fontSize: 14,

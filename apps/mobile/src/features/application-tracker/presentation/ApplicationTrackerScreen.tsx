@@ -25,6 +25,7 @@ import {
   type ApplicationResponse,
   type ApplicationStatsResponse,
 } from "@/services/contract";
+import { useScrollTop } from "@/ui/useScrollTop";
 
 type ApplicationStatus = "applied" | "interviewing" | "offered" | "rejected";
 
@@ -51,6 +52,7 @@ const apiClient = new ApiClient();
 
 export default function ApplicationTrackerScreen() {
   const { theme } = useTheme();
+  const scrollTopRef = useScrollTop<ScrollView>();
   const { colors } = theme;
   const { session, guestId, handleUnauthorized } = useAuth();
   const insets = useSafeAreaInsets();
@@ -238,6 +240,7 @@ export default function ApplicationTrackerScreen() {
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <ScrollView
+        ref={scrollTopRef}
         contentContainerStyle={[styles.scrollContent, { paddingTop: insets.top + 12 }]}
         keyboardShouldPersistTaps="handled"
       >

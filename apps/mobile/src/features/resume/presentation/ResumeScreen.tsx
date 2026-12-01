@@ -2,13 +2,14 @@ import { getDocumentAsync } from "expo-document-picker";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { t } from "../../../i18n";
 import { useAuth } from "@/lib/auth";
 import { useTheme } from "@/lib/theme";
 import { ApiClient } from "@/services/api";
 import { ApiError, type AssessmentResponse, type ResumeContent } from "@/services/contract";
+import ScreenHeader from "@/ui/ScreenHeader";
+import { useScrollTop } from "@/ui/useScrollTop";
 
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const ALLOWED_EXTENSIONS = [".pdf", ".docx", ".txt"] as const;
@@ -37,10 +38,10 @@ const apiClient = new ApiClient();
 export default function ResumeScreen() {
   const router = useRouter();
   const { theme } = useTheme();
+  const scrollTopRef = useScrollTop<ScrollView>();
   const { colors } = theme;
   const { session, guestId, status: authStatus, handleUnauthorized } = useAuth();
 
-  const insets = useSafeAreaInsets();
   const isGuest = authStatus === "guest";
   const [importState, setImportState] = useState<ImportState>({ status: "idle" });
   const [restoring, setRestoring] = useState(true);
@@ -203,28 +204,16 @@ export default function ResumeScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <ScrollView contentContainerStyle={[styles.scrollContent, { paddingTop: insets.top + 24 }]}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Go back"
-          onPress={() => router.back()}
-          style={({ pressed }) => [
-            styles.backButton,
-            { backgroundColor: colors.surfaceRaised },
-            pressed && styles.pressed,
-          ]}
-        >
-          <Text style={[styles.backArrow, { color: colors.textPrimary }]}>‹</Text>
-          <Text style={[styles.backLabel, { color: colors.textPrimary }]}>
-            {t("resume.homeButton")}
-          </Text>
-        </Pressable>
-
-        <Text style={[styles.eyebrow, { color: colors.primaryStrong }]}>{t("resume.eyebrow")}</Text>
-        <Text style={[styles.title, { color: colors.textPrimary }]}>{t("resume.title")}</Text>
-        <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-          {t("resume.subtitle")}
-        </Text>
+      <ScrollView
+        ref={scrollTopRef}
+        contentContainerStyle={styles.scrollContent}
+      >
+        <ScreenHeader
+          eyebrow={t("resume.eyebrow")}
+          title={t("resume.title")}
+          subtitle={t("resume.subtitle")}
+          onBack={() => router.back()}
+        />
 
         {importState.status === "success" ? (
           <>
@@ -710,23 +699,6 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingHorizontal: 24,
     paddingBottom: 48,
-  },
-  backButton: {
-    alignSelf: "flex-start",
-    flexDirection: "row",
-    alignItems: "center",
-    borderRadius: 9999,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-  },
-  backArrow: {
-    fontSize: 22,
-    lineHeight: 24,
-    marginRight: 4,
-  },
-  backLabel: {
-    fontSize: 14,
-    fontWeight: "600",
   },
   eyebrow: {
     fontSize: 13,

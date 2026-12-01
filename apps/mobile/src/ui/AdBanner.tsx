@@ -25,6 +25,8 @@ export function onAdStatusChange(listener: AdStatusListener): () => void {
   };
 }
 
+const UNFILLED_SLOT = { height: 0, overflow: "hidden", opacity: 0 } as const;
+
 const BANNER_IDS = {
   dev: {
     android: "ca-app-pub-3940256099942544/6300978111",
@@ -100,15 +102,11 @@ try {
       }
 
       return (
+        // The native banner reserves its full height even before (or without)
+        // an ad, so an unfilled slot must be collapsed explicitly.
         <View
-          style={[
-            {
-              alignItems: "center",
-              opacity: loaded ? 1 : 0,
-              minHeight: loaded ? undefined : 0,
-            },
-            loaded ? loadedStyle : undefined,
-          ]}
+          pointerEvents={loaded ? "auto" : "none"}
+          style={loaded ? [{ alignItems: "center" }, loadedStyle] : UNFILLED_SLOT}
         >
           <BannerAd
             ref={bannerRef}

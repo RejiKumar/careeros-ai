@@ -25,6 +25,7 @@ import {
   type CoachThreadResponse,
   type ResumeResponse,
 } from "@/services/contract";
+import { useScrollTop } from "@/ui/useScrollTop";
 
 type ViewMode = "list" | "chat";
 
@@ -43,6 +44,7 @@ const apiClient = new ApiClient();
 
 export default function CoachScreen() {
   const { theme } = useTheme();
+  const scrollTopRef = useScrollTop<ScrollView>();
   const { colors } = theme;
   const { session, guestId, status: authStatus, handleUnauthorized } = useAuth();
   const insets = useSafeAreaInsets();
@@ -481,7 +483,10 @@ export default function CoachScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <ScrollView contentContainerStyle={[styles.scrollContent, { paddingTop: insets.top + 24 }]}>
+      <ScrollView
+        ref={scrollTopRef}
+        contentContainerStyle={[styles.scrollContent, { paddingTop: insets.top + 24 }]}
+      >
         <Text style={[styles.eyebrow, { color: colors.primaryStrong }]}>
           {t("coach.listEyebrow")}
         </Text>

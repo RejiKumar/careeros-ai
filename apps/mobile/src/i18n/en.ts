@@ -1,5 +1,6 @@
 const en = {
   common: {
+    serviceUnavailable: "The service is temporarily unavailable. Please try again.",
     appName: "CareerOS AI",
     tryAgain: "Try again",
     cancel: "Cancel",
@@ -224,6 +225,8 @@ const en = {
     levelPill: "Lv {n}",
     empty: "No missions available right now.",
     complete: "Complete",
+    completed: "Completed",
+    missionCompleteNoXp: "Mission complete.",
     alreadyDone: "You already completed this mission today.",
     missionComplete: "Mission complete \u2014 you earned {n} XP.",
     missionFailed: "The mission could not be completed right now.",
@@ -411,8 +414,6 @@ const en = {
     applyFor: "Apply for {title}",
     emailHr: "Email HR",
     emailFor: "Email the employer about {title}",
-    track: "I applied, track it",
-    tracked: "In your applications",
     remove: "Remove",
     removeFor: "Remove {title} from saved jobs",
     removeError: "Could not remove this job. Please try again.",
@@ -422,7 +423,6 @@ const en = {
     retry: "Try again",
     noLink: "This posting has no web link.",
     openError: "Could not open the job posting.",
-    trackError: "Could not add this to your applications. Please try again.",
     emailTitle: "Email your application",
     emailFound: "This address is listed in the job posting. Check it before you send.",
     emailMissing:
@@ -439,7 +439,6 @@ const en = {
     invalidEmail: "Enter a valid email address.",
     noMailApp: "No email app was found on this device.",
     mailError: "Could not open your email app. Please try again.",
-    sentQuestion: "If you sent the email, add this job to your applications.",
     close: "Close",
   },
   ats: {
@@ -465,6 +464,7 @@ const en = {
     jobDescription: "Job description",
     jobDescriptionPlaceholder: "Paste the full job description",
     keywordButton: "Check keywords",
+    tooShort: "Paste at least {min} characters of the job description.",
     keywordChecking: "Checking keywords",
     keywordError: "Could not check keywords. Please try again.",
     coverage: "{percent}% of keywords found",
