@@ -1,5 +1,5 @@
 import { useFocusEffect } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -16,7 +16,13 @@ import { useAuth } from "@/lib/auth";
 import { useTheme } from "@/lib/theme";
 import { ApiClient } from "@/services/api";
 import { t } from "../../../i18n";
-import { ApiError, type JobSearchResult } from "@/services/contract";
+import { ApiError, type JobSearchResult, type SavedJobResponse } from "@/services/contract";
+
+import type { ApplyTarget } from "../domain/apply";
+import ApplyActions, { type ApplyHandlers } from "./ApplyActions";
+import EmailApplicationModal from "./EmailApplicationModal";
+import SavedJobCard from "./SavedJobCard";
+import { useJobApplications } from "./useJobApplications";
 
 type SearchState =
   | { status: "idle" }
@@ -38,32 +44,22 @@ export default function JobSearchScreen() {
   const [query, setQuery] = useState("");
   const [location, setLocation] = useState("");
   const [searchState, setSearchState] = useState<SearchState>({ status: "idle" });
-  const [savedIds, setSavedIds] = useState<Set<string>>(new Set());
-  const [saveError, setSaveError] = useState<string | null>(null);
+  const [view, setView] = useState<"results" | "saved">("results");
 
-  const loadSaved = useCallback(async () => {
-    if (isGuest && guestId !== null) {
-      try {
-        const items = await apiClient.listSavedJobs(undefined, guestId);
-        setSavedIds(new Set(items.map((i) => i.job_id)));
-      } catch {
-        // Saved list is optional for guests
-      }
-      return;
-    }
-    if (accessToken === undefined) {
-      void handleUnauthorized();
-      return;
-    }
-    try {
-      const items = await apiClient.listSavedJobs(accessToken);
-      setSavedIds(new Set(items.map((i) => i.job_id)));
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 401) {
-        void handleUnauthorized();
-      }
-    }
-  }, [isGuest, guestId, accessToken, handleUnauthorized]);
+  const jobs = useJobApplications({
+    apiClient,
+    accessToken: isGuest ? undefined : accessToken,
+    guestId: isGuest && guestId !== null ? guestId : undefined,
+    onUnauthorized: handleUnauthorized,
+  });
+  const { load: loadSaved } = jobs;
+  const savedItems = jobs.saved.status === "success" ? jobs.saved.items : [];
+  const savedIds = new Set(savedItems.map((item) => item.job_id));
+  const handlers: ApplyHandlers = {
+    onApply: (job) => void jobs.apply(job),
+    onEmail: (job) => void jobs.startEmail(job),
+    onTrack: (job) => void jobs.track(job),
+  };
 
   useFocusEffect(
     useCallback(() => {
@@ -110,34 +106,6 @@ export default function JobSearchScreen() {
     }
   }
 
-  async function handleSaveJob(job: JobSearchResult) {
-    if (savedIds.has(job.id)) {
-      return;
-    }
-    try {
-      const saved = await apiClient.saveJob(
-        isGuest ? undefined : accessToken,
-        {
-          job_id: job.id,
-          title: job.title,
-          company: job.company,
-          location: job.location,
-          source: job.source,
-          url: job.url,
-        },
-        isGuest && guestId !== null ? guestId : undefined,
-      );
-      setSavedIds((prev) => new Set([...prev, saved.job_id]));
-      setSaveError(null);
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 401) {
-        void handleUnauthorized();
-      } else {
-        setSaveError(t("jobSearch.saveError"));
-      }
-    }
-  }
-
   async function handleRefresh() {
     await Promise.all([handleSearch(1), loadSaved()]);
   }
@@ -171,8 +139,14 @@ export default function JobSearchScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <FlatList
-        data={searchState.status === "success" ? searchState.results : []}
+      <FlatList<JobSearchResult | SavedJobResponse>
+        data={
+          view === "saved"
+            ? savedItems
+            : searchState.status === "success"
+              ? searchState.results
+              : []
+        }
         keyExtractor={(item) => item.id}
         contentContainerStyle={[styles.scrollContent, { paddingTop: insets.top + 12 }]}
         keyboardShouldPersistTaps="handled"
@@ -188,102 +162,173 @@ export default function JobSearchScreen() {
               {t("jobSearch.subtitle")}
             </Text>
 
-            <View style={styles.searchRow}>
-              <View
-                style={[
-                  styles.searchInputWrap,
-                  { backgroundColor: colors.surface, borderColor: colors.border },
-                ]}
-              >
-                <Ionicons
-                  name="search"
-                  size={18}
-                  color={colors.textDisabled}
-                  style={styles.searchIcon}
-                />
-                <TextInput
-                  value={query}
-                  onChangeText={setQuery}
-                  onSubmitEditing={() => void handleSearch(1)}
-                  returnKeyType="search"
-                  accessibilityLabel={t("jobSearch.searchPlaceholder")}
-                  placeholder={t("jobSearch.searchPlaceholder")}
-                  placeholderTextColor={colors.textDisabled}
-                  style={[styles.searchInput, { color: colors.textPrimary }]}
-                />
-              </View>
+            <View style={styles.viewRow}>
+              {(["results", "saved"] as const).map((option) => {
+                const selected = view === option;
+                const label =
+                  option === "results"
+                    ? t("apply.searchTab")
+                    : t("apply.savedTab", { count: savedItems.length });
+                return (
+                  <Pressable
+                    key={option}
+                    accessibilityRole="tab"
+                    accessibilityLabel={label}
+                    accessibilityState={{ selected }}
+                    onPress={() => setView(option)}
+                    style={[
+                      styles.viewTab,
+                      {
+                        backgroundColor: selected ? colors.primary : colors.surface,
+                        borderColor: selected ? colors.primary : colors.border,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.viewTabText,
+                        { color: selected ? colors.onPrimary : colors.textPrimary },
+                      ]}
+                    >
+                      {label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
             </View>
 
-            <View style={styles.locationRow}>
-              <View
-                style={[
-                  styles.locationInputWrap,
-                  { backgroundColor: colors.surface, borderColor: colors.border },
-                ]}
-              >
-                <Ionicons
-                  name="location-outline"
-                  size={18}
-                  color={colors.textDisabled}
-                  style={styles.searchIcon}
-                />
-                <TextInput
-                  value={location}
-                  onChangeText={setLocation}
-                  onSubmitEditing={() => void handleSearch(1)}
-                  returnKeyType="search"
-                  accessibilityLabel={t("jobSearch.locationPlaceholder")}
-                  placeholder={t("jobSearch.locationPlaceholder")}
-                  placeholderTextColor={colors.textDisabled}
-                  style={[styles.searchInput, { color: colors.textPrimary }]}
-                />
-              </View>
-            </View>
-
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Search jobs"
-              onPress={() => void handleSearch(1)}
-              disabled={searchState.status === "loading"}
-              style={({ pressed }) => [
-                styles.primaryButton,
-                { backgroundColor: colors.primary },
-                pressed && styles.pressed,
-                searchState.status === "loading" && styles.disabled,
-              ]}
-            >
-              {searchState.status === "loading" ? (
-                <ActivityIndicator color={colors.onPrimary} accessibilityLabel="Searching" />
-              ) : (
-                <Text style={[styles.primaryButtonLabel, { color: colors.onPrimary }]}>
-                  {t("jobSearch.eyebrow")}
-                </Text>
-              )}
-            </Pressable>
-
-            {searchState.status === "error" && (
+            {jobs.actionError !== null && (
               <View
                 style={[styles.notice, { backgroundColor: colors.danger }]}
                 accessibilityRole="alert"
               >
                 <Text style={[styles.noticeText, { color: colors.onDanger }]}>
-                  {searchState.message}
+                  {jobs.actionError}
                 </Text>
               </View>
             )}
 
-            {saveError !== null && (
-              <View
-                style={[styles.notice, { backgroundColor: colors.danger }]}
-                accessibilityRole="alert"
-              >
-                <Text style={[styles.noticeText, { color: colors.onDanger }]}>{saveError}</Text>
+            {view === "results" && (
+              <View>
+                <View style={styles.searchRow}>
+                  <View
+                    style={[
+                      styles.searchInputWrap,
+                      { backgroundColor: colors.surface, borderColor: colors.border },
+                    ]}
+                  >
+                    <Ionicons
+                      name="search"
+                      size={18}
+                      color={colors.textDisabled}
+                      style={styles.searchIcon}
+                    />
+                    <TextInput
+                      value={query}
+                      onChangeText={setQuery}
+                      onSubmitEditing={() => void handleSearch(1)}
+                      returnKeyType="search"
+                      accessibilityLabel={t("jobSearch.searchPlaceholder")}
+                      placeholder={t("jobSearch.searchPlaceholder")}
+                      placeholderTextColor={colors.textDisabled}
+                      style={[styles.searchInput, { color: colors.textPrimary }]}
+                    />
+                  </View>
+                </View>
+
+                <View style={styles.locationRow}>
+                  <View
+                    style={[
+                      styles.locationInputWrap,
+                      { backgroundColor: colors.surface, borderColor: colors.border },
+                    ]}
+                  >
+                    <Ionicons
+                      name="location-outline"
+                      size={18}
+                      color={colors.textDisabled}
+                      style={styles.searchIcon}
+                    />
+                    <TextInput
+                      value={location}
+                      onChangeText={setLocation}
+                      onSubmitEditing={() => void handleSearch(1)}
+                      returnKeyType="search"
+                      accessibilityLabel={t("jobSearch.locationPlaceholder")}
+                      placeholder={t("jobSearch.locationPlaceholder")}
+                      placeholderTextColor={colors.textDisabled}
+                      style={[styles.searchInput, { color: colors.textPrimary }]}
+                    />
+                  </View>
+                </View>
+
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Search jobs"
+                  onPress={() => void handleSearch(1)}
+                  disabled={searchState.status === "loading"}
+                  style={({ pressed }) => [
+                    styles.primaryButton,
+                    { backgroundColor: colors.primary },
+                    pressed && styles.pressed,
+                    searchState.status === "loading" && styles.disabled,
+                  ]}
+                >
+                  {searchState.status === "loading" ? (
+                    <ActivityIndicator color={colors.onPrimary} accessibilityLabel="Searching" />
+                  ) : (
+                    <Text style={[styles.primaryButtonLabel, { color: colors.onPrimary }]}>
+                      {t("jobSearch.eyebrow")}
+                    </Text>
+                  )}
+                </Pressable>
+
+                {searchState.status === "error" && (
+                  <View
+                    style={[styles.notice, { backgroundColor: colors.danger }]}
+                    accessibilityRole="alert"
+                  >
+                    <Text style={[styles.noticeText, { color: colors.onDanger }]}>
+                      {searchState.message}
+                    </Text>
+                  </View>
+                )}
               </View>
             )}
           </View>
         }
         ListEmptyComponent={
-          searchState.status === "idle" ? null : searchState.status === "loading" ? (
+          view === "saved" ? (
+            <View style={styles.center}>
+              {jobs.saved.status === "loading" ? (
+                <ActivityIndicator
+                  size="large"
+                  color={colors.primary}
+                  accessibilityLabel={t("apply.loadingSaved")}
+                />
+              ) : jobs.saved.status === "error" ? (
+                <>
+                  <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
+                    {t("apply.savedError")}
+                  </Text>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={t("apply.retry")}
+                    onPress={() => void loadSaved()}
+                    style={[styles.retryButton, { backgroundColor: colors.surfaceRaised }]}
+                  >
+                    <Text style={[styles.secondaryButtonText, { color: colors.primaryStrong }]}>
+                      {t("apply.retry")}
+                    </Text>
+                  </Pressable>
+                </>
+              ) : (
+                <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
+                  {t("apply.noSaved")}
+                </Text>
+              )}
+            </View>
+          ) : searchState.status === "idle" ? null : searchState.status === "loading" ? (
             <View style={styles.center}>
               <ActivityIndicator
                 size="large"
@@ -300,17 +345,56 @@ export default function JobSearchScreen() {
             </View>
           )
         }
-        renderItem={({ item }) => (
-          <JobResultCard
-            job={item}
-            colors={colors}
-            isSaved={savedIds.has(item.id)}
-            onSave={() => void handleSaveJob(item)}
-            formatDate={formatDate}
-          />
-        )}
+        renderItem={({ item }) => {
+          if ("job_id" in item) {
+            const target: ApplyTarget = {
+              jobId: item.job_id,
+              title: item.job_title,
+              company: item.company,
+              source: item.source,
+              url: item.url,
+              contactEmails: jobs.contacts[item.job_id] ?? [],
+            };
+            return (
+              <SavedJobCard
+                job={target}
+                colors={colors}
+                isTracked={jobs.trackedIds.has(item.job_id)}
+                isPreparingEmail={jobs.preparingId === item.job_id}
+                onRemove={() => void jobs.remove(item.job_id)}
+                {...handlers}
+              />
+            );
+          }
+          const target: ApplyTarget = {
+            jobId: item.id,
+            title: item.title,
+            company: item.company ?? "",
+            source: item.source,
+            url: item.url ?? "",
+            contactEmails: item.contact_emails ?? [],
+          };
+          return (
+            <JobResultCard
+              job={item}
+              colors={colors}
+              isSaved={savedIds.has(item.id)}
+              onSave={() => void jobs.save(target)}
+              formatDate={formatDate}
+              actions={
+                <ApplyActions
+                  job={target}
+                  colors={colors}
+                  isTracked={jobs.trackedIds.has(item.id)}
+                  isPreparingEmail={jobs.preparingId === item.id}
+                  {...handlers}
+                />
+              }
+            />
+          );
+        }}
         ListFooterComponent={
-          searchState.status === "success" && searchState.hasMore ? (
+          view === "results" && searchState.status === "success" && searchState.hasMore ? (
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Load more results"
@@ -330,6 +414,21 @@ export default function JobSearchScreen() {
         onRefresh={handleRefresh}
         refreshing={searchState.status === "loading"}
       />
+      {jobs.emailing !== null && (
+        <EmailApplicationModal
+          key={jobs.emailing.job.jobId}
+          job={jobs.emailing.job}
+          applicantName={jobs.emailing.name}
+          isTracked={jobs.trackedIds.has(jobs.emailing.job.jobId)}
+          trackError={jobs.actionError}
+          onTrack={() => {
+            if (jobs.emailing !== null) {
+              void jobs.track(jobs.emailing.job);
+            }
+          }}
+          onClose={jobs.stopEmail}
+        />
+      )}
     </View>
   );
 }
@@ -340,12 +439,14 @@ function JobResultCard({
   isSaved,
   onSave,
   formatDate,
+  actions,
 }: {
   job: JobSearchResult;
   colors: ReturnType<typeof import("@/lib/theme").useTheme>["theme"]["colors"];
   isSaved: boolean;
   onSave: () => void;
   formatDate: (date: string | null) => string | null;
+  actions: ReactNode;
 }) {
   const posted = formatDate(job.posted_date);
 
@@ -421,6 +522,8 @@ function JobResultCard({
         </View>
       )}
 
+      {actions}
+
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={isSaved ? t("jobSearch.saved") : t("jobSearch.saveJob")}
@@ -479,6 +582,29 @@ const styles = StyleSheet.create({
     lineHeight: 22,
     marginTop: 8,
     marginBottom: 16,
+  },
+  viewRow: {
+    flexDirection: "row",
+    gap: 8,
+    marginBottom: 14,
+  },
+  viewTab: {
+    flex: 1,
+    minHeight: 44,
+    borderWidth: 1,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  viewTabText: {
+    fontSize: 14,
+    fontWeight: "700",
+  },
+  retryButton: {
+    marginTop: 12,
+    borderRadius: 12,
+    paddingHorizontal: 24,
+    paddingVertical: 12,
   },
   searchRow: {
     marginBottom: 10,

@@ -13,6 +13,7 @@ from app.ai.provider import (
     CoachResult,
     GapAnalysisResult,
     InterviewQuestionsResult,
+    JobKeywordsResult,
     MatchResult,
     ParsedResume,
     ProviderError,
@@ -28,6 +29,7 @@ from app.ai.schemas import (
     CoachReply,
     GapAnalysisContent,
     InterviewQuestionsContent,
+    JobKeywordsContent,
     JobMatchContent,
     ResumeAssessment,
     ResumeContent,
@@ -283,6 +285,8 @@ class FakeProvider(CareerAiProvider):
         self.coach_calls: list[tuple[list[CoachMessage], str | None, str]] = []
         self.career_path_calls: list[tuple[ResumeContent, str | None]] = []
         self._match: MatchResult | None = None
+        self.keywords: list[str] = ["Python", "Go", "Kubernetes"]
+        self.keyword_calls: list[str] = []
 
     def parse_resume(self, text: str) -> ParsedResume:
         self.calls.append(text)
@@ -351,6 +355,16 @@ class FakeProvider(CareerAiProvider):
                 ],
             ),
             request_id="match-request-1",
+            model_version="gemini-3.6-flash",
+        )
+
+    def extract_job_keywords(self, job_description: str) -> JobKeywordsResult:
+        self.keyword_calls.append(job_description)
+        if self._error is not None:
+            raise self._error
+        return JobKeywordsResult(
+            content=JobKeywordsContent(keywords=list(self.keywords)),
+            request_id="keywords-request-1",
             model_version="gemini-3.6-flash",
         )
 

@@ -71,6 +71,30 @@ export interface ResumeDetailResponse {
   file_url: string | null;
 }
 
+export interface AtsCheckItem {
+  id: string;
+  label: string;
+  status: "pass" | "warn" | "fail";
+  detail: string;
+  points: number;
+  max_points: number;
+}
+
+export interface AtsCheckResponse {
+  resume_id: string;
+  resume_version_id: string;
+  score: number;
+  checks: AtsCheckItem[];
+}
+
+export interface AtsKeywordResponse {
+  resume_id: string;
+  resume_version_id: string;
+  coverage: number;
+  matched: string[];
+  missing: string[];
+}
+
 export interface HealthDimensionScore {
   dimension: string;
   score: number;
@@ -359,6 +383,8 @@ export interface JobSearchResult {
   match_score: number | null;
   salary_range: string | null;
   posted_date: string | null;
+  /** Addresses written in the posting. Absent on older API versions. */
+  contact_emails?: string[];
   created_at?: string;
 }
 

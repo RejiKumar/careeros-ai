@@ -131,6 +131,14 @@ class JobMatchContent(BaseModel):
     actions: list[MatchAction] = Field(default_factory=list)
 
 
+class JobKeywordsContent(BaseModel):
+    """Keywords copied from a job description. Verified against the text before use."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    keywords: list[str] = Field(default_factory=list)
+
+
 class RewriteSuggestion(BaseModel):
     """One proposed rewrite of a resume passage. Never adds new facts."""
 

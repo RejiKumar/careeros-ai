@@ -92,6 +92,7 @@ export default function TabsLayout() {
           tabBarIcon: ({ focused }) => <TabBarIcon name="profile" focused={focused} />,
         }}
       />
+      <Tabs.Screen name="ats" options={{ href: null }} />
       <Tabs.Screen name="job-match" options={{ href: null }} />
       <Tabs.Screen name="tailor" options={{ href: null }} />
       <Tabs.Screen name="missions" options={{ href: null }} />

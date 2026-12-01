@@ -17,6 +17,8 @@ v8 build without a backend.
 | AI usage limits | Per-owner rolling 24 h counter in `ai_usage_events` | Supabase Free | Guests 3 / signed-in 20 AI actions a day (`CAREEROS_AI_DAILY_LIMIT_GUEST` / `_USER`, 0 = off, Pro unlimited). Apply the `ai_usage_events` migration first; until then the API fails open (no limit) and logs a warning |
 | Market Pulse | Adzuna statistics (postings per skill in the last 30 days, hiring leaderboard; no growth % or salary ranges, which the source cannot support honestly) | Adzuna free plan | Needs the Adzuna secrets; cached 6 h per location. Without them `/market-pulse` returns 503 `market_data_unavailable` (never sample data) |
 | Company Deep Dive | Built from live job postings via the job search provider | JSearch/Adzuna quota | Profiles list only what postings show (name, location, open-posting count, technologies, links); cached 1 h per search |
+| ATS Check | Rule-based resume checks in the API (`/ats/check`, no AI cost) plus job keyword coverage (`/ats/keywords`, Gemini lists the keywords, the API verifies them against the job text and the resume) | Gemini | Keyword checks count against the daily AI limit. Shown as an estimate, never an official ATS score |
+| Apply and email | Opens the posting link; "Email HR" hands an editable draft and optional resume file to the device mail app (`expo-mail-composer`) | None | Addresses come only from the posting text or the user. The app sends nothing itself and marks a job applied only on an explicit tap. Detected addresses are kept on the device for saved jobs |
 | Reminder cron | Cloud Scheduler | Free for 3 jobs per billing account | 1 job used |
 | Database/Auth/Storage | Supabase Free | Free | 500 MB DB, 1 GB storage, 50k MAU; no automatic backups; pauses after 7 days of no activity |
 | AI | Gemini API **paid tier** | Pay-as-you-go (small) | Paid tier is required: on the free tier Google may use resumes/chats to improve products |
@@ -184,7 +186,7 @@ Until per-user AI quotas are enforced (see "Open blockers"), the budget alert an
 - Free tier has no automatic backups: schedule a periodic `supabase db dump`
   to private storage you control.
 
-## Mobile release (v1.0.1, versionCode 17)
+## Mobile release (v1.0.1, versionCode 18)
 
 Play never accepts a reused versionCode. versionCode 9 ("1.0.0") was found
 installed from the Play Store on a test device, so 9 is consumed; 10 may already have been uploaded, so 11 is used.

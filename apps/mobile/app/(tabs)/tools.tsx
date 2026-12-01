@@ -23,6 +23,12 @@ interface ToolItem {
 
 const TOOLS: ToolItem[] = [
   {
+    key: "tools.ats",
+    route: "/ats",
+    icon: "shield-checkmark",
+    gradient: ["#16A34A", "#5B5BF0"],
+  },
+  {
     key: "tools.match",
     route: "/job-match",
     icon: "flash",

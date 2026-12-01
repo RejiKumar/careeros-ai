@@ -23,6 +23,7 @@ from .schemas import (
     CoachReply,
     GapAnalysisContent,
     InterviewQuestionsContent,
+    JobKeywordsContent,
     JobMatchContent,
     ResumeAssessment,
     ResumeContent,
@@ -110,6 +111,12 @@ class CareerPathResult(BaseModel):
     model_version: str
 
 
+class JobKeywordsResult(BaseModel):
+    content: JobKeywordsContent
+    request_id: str
+    model_version: str
+
+
 class CareerAiProvider(ABC):
     """Provider-neutral AI capabilities used by feature use cases."""
 
@@ -128,6 +135,11 @@ class CareerAiProvider(ABC):
         self, content: ResumeContent, job_description: str, *, locale: str = "en"
     ) -> MatchResult:
         """Score how well a structured resume matches a pasted job description."""
+        raise NotImplementedError
+
+    @abstractmethod
+    def extract_job_keywords(self, job_description: str) -> JobKeywordsResult:
+        """List the skills and requirements named in a job description, verbatim."""
         raise NotImplementedError
 
     @abstractmethod

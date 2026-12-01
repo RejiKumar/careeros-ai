@@ -14,6 +14,7 @@ import httpx
 
 from app.modules.job_search.schema import JobSearchResult
 
+from .contacts import extract_contact_emails
 from .provider import JobSearchProvider, JobSearchProviderError
 
 logger = logging.getLogger(__name__)
@@ -90,6 +91,7 @@ def _normalise(item: dict) -> JobSearchResult:
         posted_date=_posted_date(item),
         salary_range=salary_range,
         match_score=None,
+        contact_emails=extract_contact_emails(item.get("description") or ""),
     )
 
 

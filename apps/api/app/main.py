@@ -15,6 +15,7 @@ from app.core.errors import register_exception_handlers
 from app.core.logging import configure_logging
 from app.modules.application_tracker.router import router as application_tracker_router
 from app.modules.assessments.router import router as assessments_router
+from app.modules.ats.router import router as ats_router
 from app.modules.auth.router import router as auth_router
 from app.modules.billing.router import router as billing_router
 from app.modules.career_path.router import router as career_path_router
@@ -87,6 +88,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(resume_tailor_router, prefix=API_V1_PREFIX)
     app.include_router(application_tracker_router, prefix=API_V1_PREFIX)
     app.include_router(assessments_router, prefix=API_V1_PREFIX)
+    app.include_router(ats_router, prefix=API_V1_PREFIX)
     app.include_router(job_match_router, prefix=API_V1_PREFIX)
     app.include_router(market_pulse_router, prefix=API_V1_PREFIX)
     app.include_router(job_search_router, prefix=API_V1_PREFIX)

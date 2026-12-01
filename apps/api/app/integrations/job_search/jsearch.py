@@ -18,6 +18,7 @@ import httpx
 
 from app.modules.job_search.schema import JobSearchResult
 
+from .contacts import extract_contact_emails
 from .provider import JobSearchProvider, JobSearchProviderError, JobSearchQuotaError
 
 logger = logging.getLogger(__name__)
@@ -107,6 +108,8 @@ def _normalise(item: dict) -> JobSearchResult:
         posted_date=_text(item.get("job_posted_at_datetime_utc"))[:10] or None,
         salary_range=_salary_range(item),
         match_score=None,
+        # Read from the full text: contact details usually sit below the cut-off.
+        contact_emails=extract_contact_emails(_text(item.get("job_description"))),
     )
 
 

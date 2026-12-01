@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from pydantic import BaseModel, model_validator
+from pydantic import BaseModel, Field, model_validator
 
 
 class JobSearchRequest(BaseModel):
@@ -32,6 +32,8 @@ class JobSearchResult(BaseModel):
     posted_date: str | None = None
     salary_range: str | None = None
     match_score: float | None = None
+    # Application addresses written in the posting itself; never guessed.
+    contact_emails: list[str] = Field(default_factory=list)
 
 
 class JobSearchResponse(BaseModel):
