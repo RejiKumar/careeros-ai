@@ -1,7 +1,10 @@
 import React, { useEffect, useState } from "react";
 import { Platform, View } from "react-native";
 
-let BannerAdComponent: React.ComponentType<{ size?: unknown }> | null = null;
+let BannerAdComponent: React.ComponentType<{
+  size?: unknown;
+  loadedStyle?: object | undefined;
+}> | null = null;
 let adAvailable = false;
 let initPromise: Promise<void> | null = null;
 
@@ -57,7 +60,13 @@ try {
         ios: ids.ios,
       }) ?? TestIds.BANNER;
 
-    function BannerInner({ size }: { size?: (typeof BannerAdSize)[keyof typeof BannerAdSize] }) {
+    function BannerInner({
+      size,
+      loadedStyle,
+    }: {
+      size?: (typeof BannerAdSize)[keyof typeof BannerAdSize];
+      loadedStyle?: object | undefined;
+    }) {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const bannerRef = React.useRef<any>(null);
       const [loaded, setLoaded] = useState(false);
@@ -92,11 +101,14 @@ try {
 
       return (
         <View
-          style={{
-            alignItems: "center",
-            opacity: loaded ? 1 : 0,
-            minHeight: loaded ? undefined : 0,
-          }}
+          style={[
+            {
+              alignItems: "center",
+              opacity: loaded ? 1 : 0,
+              minHeight: loaded ? undefined : 0,
+            },
+            loaded ? loadedStyle : undefined,
+          ]}
         >
           <BannerAd
             ref={bannerRef}
@@ -184,16 +196,18 @@ export function initAdMob(): Promise<void> {
 interface AdBannerProps {
   size?: unknown;
   style?: object;
+  /** Applied only once an ad is showing, so an unfilled slot takes no space. */
+  loadedStyle?: object | undefined;
 }
 
-export default function AdBanner({ size, style }: AdBannerProps) {
+export default function AdBanner({ size, style, loadedStyle }: AdBannerProps) {
   if (!adAvailable || BannerAdComponent === null) {
     return null;
   }
 
   return (
     <View style={style}>
-      <BannerAdComponent size={size} />
+      <BannerAdComponent size={size} loadedStyle={loadedStyle} />
     </View>
   );
 }

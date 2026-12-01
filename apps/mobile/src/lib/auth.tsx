@@ -19,6 +19,9 @@ import {
   getSupabaseClient,
   isOAuthRedirectUrl,
 } from "@/services/supabase";
+import { ApiError } from "@/services/contract";
+
+import { t } from "../i18n";
 
 export type AuthStatus = "restoring" | "signedOut" | "guest" | "signedIn";
 
@@ -37,6 +40,8 @@ interface AuthContextValue {
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
+
+const REFRESH_UNAVAILABLE = "session_refresh_unavailable";
 
 let refreshInFlight: Promise<string | null> | null = null;
 
@@ -61,6 +66,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const { data, error } = await getSupabaseClient().auth.refreshSession({
         refresh_token: stored.refresh_token,
       });
+      // A network or server outage says nothing about the session: keep it and
+      // let the caller retry. Only a rejected refresh token signs the user out.
+      if (error !== null && error.name === "AuthRetryableFetchError") {
+        throw new ApiError(503, t("auth.sessionUnavailable"), REFRESH_UNAVAILABLE);
+      }
       if (error !== null || data.session === null) {
         await clearSession();
         return null;
@@ -95,17 +105,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             stored.expires_at === null ||
             stored.expires_at * 1000 <= Date.now();
           if (isExpired) {
-            const refreshed = await refreshToken();
-            if (refreshed === null) {
-              if (!cancelled) {
-                setSession(null);
-                setStatus("signedOut");
+            try {
+              const refreshed = await refreshToken();
+              if (refreshed === null) {
+                if (!cancelled) {
+                  setSession(null);
+                  setStatus("signedOut");
+                }
+                return;
               }
-              return;
-            }
-            const reloaded = await loadSession();
-            if (reloaded !== null) {
-              sess = reloaded;
+              const reloaded = await loadSession();
+              if (reloaded !== null) {
+                sess = reloaded;
+              }
+            } catch (err) {
+              if (!(err instanceof ApiError && err.code === REFRESH_UNAVAILABLE)) {
+                throw err;
+              }
+              // Offline start: stay signed in; the next request refreshes the session.
             }
           }
           if (!cancelled) {

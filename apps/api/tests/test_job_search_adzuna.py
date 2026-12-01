@@ -7,6 +7,7 @@ untrusted/malformed fields) and the error mapping to JobSearchProviderError.
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable
 
 import httpx
@@ -265,3 +266,18 @@ def test_search_route_maps_provider_failure_to_502() -> None:
 
     assert response.status_code == 502
     assert response.json()["error"]["code"] == "search_provider_error"
+
+
+def test_failed_search_logs_neither_key_nor_query(caplog: pytest.LogCaptureFixture) -> None:
+    provider = AdzunaJobSearchProvider(
+        app_id="SECRET-ID",
+        app_key="SECRET-KEY",
+        transport=httpx.MockTransport(lambda request: httpx.Response(401)),
+    )
+
+    with caplog.at_level(logging.DEBUG, logger="app"), pytest.raises(JobSearchProviderError):
+        provider.search("private search words", None, None, page=1, limit=5)
+
+    assert "HTTP 401" in caplog.text
+    for secret in ("SECRET-ID", "SECRET-KEY", "private"):
+        assert secret not in caplog.text

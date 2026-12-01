@@ -1,6 +1,8 @@
 import { act, render, waitFor } from "@testing-library/react-native";
 import { useEffect } from "react";
 
+import { setTokenRefresher } from "@/services/api";
+
 import { AuthProvider, useAuth } from "./auth";
 
 const mockUrlListener = jest.fn<
@@ -290,5 +292,72 @@ describe("AuthProvider OAuth redirect handling", () => {
       expect(captured?.session).toEqual(session);
       expect(mockSaveSession).toHaveBeenCalledWith(session);
     });
+  });
+});
+
+describe("AuthProvider session refresh", () => {
+  const expired = { access_token: "OLD", refresh_token: "RT", expires_at: 1 };
+  const mockRefreshSession = jest.fn();
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockGetSupabaseClient.mockReturnValue({
+      auth: { onAuthStateChange: mockOnAuthStateChange, refreshSession: mockRefreshSession },
+    });
+    mockGetInitialURL.mockResolvedValue(null);
+    mockLoadSession.mockResolvedValue(expired);
+  });
+
+  afterAll(() => {
+    mockLoadSession.mockResolvedValue(null);
+  });
+
+  it("stays signed in when the refresh fails because of the network", async () => {
+    mockRefreshSession.mockResolvedValue({
+      data: { session: null },
+      error: { name: "AuthRetryableFetchError", status: 0 },
+    });
+
+    await renderProvider();
+
+    expect(captured?.status).toBe("signedIn");
+    expect(captured?.session?.access_token).toBe("OLD");
+    expect(mockClearSession).not.toHaveBeenCalled();
+  });
+
+  it("reports an outage as a retryable error, not as signed out", async () => {
+    mockRefreshSession.mockResolvedValue({
+      data: { session: null },
+      error: { name: "AuthRetryableFetchError", status: 503 },
+    });
+    await renderProvider();
+    const refresher = jest.mocked(setTokenRefresher).mock.calls[0]?.[0];
+
+    await expect(refresher?.()).rejects.toMatchObject({
+      status: 503,
+      code: "session_refresh_unavailable",
+    });
+  });
+
+  it("signs out when the refresh token is rejected", async () => {
+    mockRefreshSession.mockResolvedValue({
+      data: { session: null },
+      error: { name: "AuthApiError", status: 400 },
+    });
+
+    await renderProvider();
+
+    expect(captured?.status).toBe("signedOut");
+    expect(mockClearSession).toHaveBeenCalled();
+  });
+
+  it("saves the new session after a successful refresh", async () => {
+    const renewed = { access_token: "NEW", refresh_token: "RT2", expires_at: 9999999999 };
+    mockRefreshSession.mockResolvedValue({ data: { session: renewed }, error: null });
+
+    await renderProvider();
+
+    expect(captured?.status).toBe("signedIn");
+    expect(mockSaveSession).toHaveBeenCalledWith(renewed);
   });
 });
