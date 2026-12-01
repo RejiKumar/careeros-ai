@@ -75,11 +75,13 @@ class JobSearchService:
         source: str | None = None,
         page: int = 1,
         limit: int = 20,
+        cursor: str | None = None,
     ) -> JobSearchResponse:
         try:
-            results = self._provider.search(query, location, source, page, limit)
+            found = self._provider.search_page(query, location, source, page, limit, cursor)
         except JobSearchProviderError as exc:
             raise SearchProviderError from exc
+        results = found.results
         total = len(results)
         has_more = total == limit
         return JobSearchResponse(
@@ -87,6 +89,7 @@ class JobSearchService:
             total=total,
             page=page,
             has_more=has_more,
+            next_cursor=found.next_cursor,
         )
 
     def save_job(

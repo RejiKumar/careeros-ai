@@ -410,6 +410,7 @@ const en = {
   apply: {
     searchTab: "Search",
     savedTab: "Saved ({count})",
+    savedTabPending: "Saved",
     apply: "Apply",
     applyFor: "Apply for {title}",
     emailHr: "Email HR",

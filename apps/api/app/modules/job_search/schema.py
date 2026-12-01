@@ -11,6 +11,8 @@ class JobSearchRequest(BaseModel):
     source: str | None = None
     page: int = 1
     limit: int = 20
+    # Opaque value from the previous response's ``next_cursor``.
+    cursor: str | None = Field(default=None, max_length=4000)
 
     @model_validator(mode="after")
     def _validate_source(self) -> JobSearchRequest:
@@ -40,7 +42,9 @@ class JobSearchResponse(BaseModel):
     results: list[JobSearchResult]
     total: int
     page: int
+    # Kept for app versions that page by number.
     has_more: bool
+    next_cursor: str | None = None
 
 
 class SaveJobRequest(BaseModel):

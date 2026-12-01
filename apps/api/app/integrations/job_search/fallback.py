@@ -18,11 +18,19 @@ from collections.abc import Callable
 
 from app.modules.job_search.schema import JobSearchResult
 
-from .provider import JobSearchProvider, JobSearchProviderError, JobSearchQuotaError
+from .provider import (
+    JobSearchPage,
+    JobSearchProvider,
+    JobSearchProviderError,
+    JobSearchQuotaError,
+)
 
 logger = logging.getLogger(__name__)
 
 DEFAULT_COOLDOWN_SECONDS = 6 * 60 * 60
+# Cursor prefixes naming the provider that issued the cursor.
+_FROM_PRIMARY = "p:"
+_FROM_FALLBACK = "f:"
 
 
 class ProviderCooldown:
@@ -84,3 +92,42 @@ class FallbackJobSearchProvider(JobSearchProvider):
                 if results:
                     return results
         return self.fallback.search(query, location, source, page, limit)
+
+    def search_page(
+        self,
+        query: str,
+        location: str | None,
+        source: str | None,
+        page: int,
+        limit: int,
+        cursor: str | None = None,
+    ) -> JobSearchPage:
+        args = (query, location, source, page, limit)
+        # A later page must come from the same provider, or the list would repeat.
+        if cursor and cursor.startswith(_FROM_FALLBACK):
+            rest = cursor.removeprefix(_FROM_FALLBACK)
+            return _tagged(self.fallback.search_page(*args, rest), _FROM_FALLBACK)
+        if cursor and cursor.startswith(_FROM_PRIMARY):
+            rest = cursor.removeprefix(_FROM_PRIMARY)
+            try:
+                return _tagged(self.primary.search_page(*args, rest), _FROM_PRIMARY)
+            except JobSearchQuotaError:
+                self._cooldown.start(self._clock(), self._cooldown_seconds)
+                raise
+        if not self._cooldown.active(self._clock()):
+            try:
+                first = self.primary.search_page(*args)
+            except JobSearchQuotaError:
+                logger.warning("Primary job search quota exhausted; using fallback.")
+                self._cooldown.start(self._clock(), self._cooldown_seconds)
+            except JobSearchProviderError:
+                logger.warning("Primary job search failed; using fallback.")
+            else:
+                if first.results:
+                    return _tagged(first, _FROM_PRIMARY)
+        return _tagged(self.fallback.search_page(*args), _FROM_FALLBACK)
+
+
+def _tagged(page: JobSearchPage, prefix: str) -> JobSearchPage:
+    next_cursor = f"{prefix}{page.next_cursor}" if page.next_cursor else None
+    return JobSearchPage(page.results, next_cursor)

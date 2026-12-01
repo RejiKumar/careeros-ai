@@ -19,7 +19,12 @@ import httpx
 from app.modules.job_search.schema import JobSearchResult
 
 from .contacts import extract_contact_emails
-from .provider import JobSearchProvider, JobSearchProviderError, JobSearchQuotaError
+from .provider import (
+    JobSearchPage,
+    JobSearchProvider,
+    JobSearchProviderError,
+    JobSearchQuotaError,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -50,15 +55,27 @@ class JSearchJobSearchProvider(JobSearchProvider):
         page: int,
         limit: int,
     ) -> list[JobSearchResult]:
+        return self.search_page(query, location, source, page, limit).results
+
+    def search_page(
+        self,
+        query: str,
+        location: str | None,
+        source: str | None,
+        page: int,
+        limit: int,
+        cursor: str | None = None,
+    ) -> JobSearchPage:
         what = query.strip() or "software"
         text = f"{what} in {location.strip()}" if location and location.strip() else what
         params = {
             "query": text,
-            "page": str(max(1, page)),
             "num_pages": "1",
             "country": self._country,
             "date_posted": "all",
         }
+        if cursor:
+            params["cursor"] = cursor
         headers = {"X-RapidAPI-Key": self._api_key, "X-RapidAPI-Host": _HOST}
         try:
             with httpx.Client(
@@ -82,7 +99,8 @@ class JSearchJobSearchProvider(JobSearchProvider):
             raise JobSearchProviderError
         cap = max(1, min(limit, _PAGE_SIZE))
         valid = [item for item in items if isinstance(item, dict)]
-        return [_normalise(item) for item in valid[:cap]]
+        results = [_normalise(item) for item in valid[:cap]]
+        return JobSearchPage(results, _next_cursor(payload) if results else None)
 
 
 def _job_items(payload: object) -> list | None:
@@ -91,6 +109,14 @@ def _job_items(payload: object) -> list | None:
     if isinstance(data, dict):
         data = data.get("jobs")
     return data if isinstance(data, list) else None
+
+
+def _next_cursor(payload: object) -> str | None:
+    """The cursor for the following page, from ``data.cursor``."""
+    data = payload.get("data") if isinstance(payload, dict) else None
+    holder = data if isinstance(data, dict) else payload
+    cursor = holder.get("cursor") if isinstance(holder, dict) else None
+    return cursor if isinstance(cursor, str) and cursor else None
 
 
 def _normalise(item: dict) -> JobSearchResult:

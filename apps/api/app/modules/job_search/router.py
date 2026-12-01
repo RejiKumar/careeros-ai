@@ -46,6 +46,7 @@ def search_jobs(
         source=payload.source,
         page=payload.page,
         limit=payload.limit,
+        cursor=payload.cursor,
     )
 
 
