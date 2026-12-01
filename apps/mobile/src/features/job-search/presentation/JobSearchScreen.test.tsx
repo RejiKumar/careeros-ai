@@ -10,8 +10,6 @@ const mockSearchJobs = jest.fn();
 const mockListSavedJobs = jest.fn();
 const mockSaveJob = jest.fn();
 const mockDeleteSavedJob = jest.fn();
-const mockListApplications = jest.fn();
-const mockCreateApplication = jest.fn();
 const mockListResumes = jest.fn();
 const mockGetResume = jest.fn();
 const mockCompose = jest.fn();
@@ -52,8 +50,6 @@ jest.mock("@/services/api", () => ({
     listSavedJobs: (...args: unknown[]) => mockListSavedJobs(...args),
     saveJob: (...args: unknown[]) => mockSaveJob(...args),
     deleteSavedJob: (...args: unknown[]) => mockDeleteSavedJob(...args),
-    listApplications: (...args: unknown[]) => mockListApplications(...args),
-    createApplication: (...args: unknown[]) => mockCreateApplication(...args),
     listResumes: (...args: unknown[]) => mockListResumes(...args),
     getResume: (...args: unknown[]) => mockGetResume(...args),
   })),
@@ -103,8 +99,6 @@ describe("JobSearchScreen apply flow", () => {
     jest.clearAllMocks();
     mockSearchJobs.mockResolvedValue({ results: [result], has_more: false });
     mockListSavedJobs.mockResolvedValue([]);
-    mockListApplications.mockResolvedValue([]);
-    mockCreateApplication.mockResolvedValue({ id: "a1" });
     mockListResumes.mockResolvedValue([{ id: "r1" }]);
     mockGetResume.mockResolvedValue({ parsed: { contact: { full_name: "Ada Lovelace" } } });
     mockMailAvailable.mockResolvedValue(true);
@@ -119,10 +113,10 @@ describe("JobSearchScreen apply flow", () => {
     await userEvent.press(view.getByLabelText("Apply for React Developer"));
 
     expect(open).toHaveBeenCalledWith("https://example.org/j1");
-    expect(mockCreateApplication).not.toHaveBeenCalled();
+    expect(view.queryByText(/I applied/)).toBeNull();
   });
 
-  it("hands a reviewable draft to the mail app and tracks only when asked", async () => {
+  it("hands a reviewable draft to the mail app", async () => {
     const view = await renderScreen();
     await search(view);
 
@@ -138,7 +132,6 @@ describe("JobSearchScreen apply flow", () => {
       recipients: ["careers@acme.in"],
       attachments: [],
     });
-    expect(mockCreateApplication).not.toHaveBeenCalled();
   });
 
   it("refuses an invalid address", async () => {
@@ -164,7 +157,7 @@ describe("JobSearchScreen apply flow", () => {
     expect(await view.findByText("No email app was found on this device.")).toBeTruthy();
   });
 
-  it("lists saved jobs, tracks one and removes it", async () => {
+  it("lists saved jobs and removes one", async () => {
     mockListSavedJobs.mockResolvedValue([savedJob]);
     mockDeleteSavedJob.mockResolvedValue(undefined);
     const view = await renderScreen();
@@ -172,18 +165,35 @@ describe("JobSearchScreen apply flow", () => {
     await userEvent.press(await view.findByLabelText("Saved (1)"));
     expect(await view.findByText("Data Analyst")).toBeTruthy();
 
-    await userEvent.press(view.getByLabelText("I applied, track it"));
-    expect(await view.findByLabelText("In your applications")).toBeTruthy();
-    expect(mockCreateApplication.mock.calls[0]?.[1]).toMatchObject({
-      job_id: "j2",
-      company: "Globex",
-      url: "https://example.org/j2",
-      status: "applied",
-    });
-
     await userEvent.press(view.getByLabelText("Remove Data Analyst from saved jobs"));
     expect(await view.findByText(/No saved jobs yet/)).toBeTruthy();
     expect(mockDeleteSavedJob).toHaveBeenCalledWith("test-token", "j2", undefined);
+  });
+
+  it("shows only the search button's loader while searching", async () => {
+    mockSearchJobs.mockReturnValue(new Promise(() => {}));
+    const view = await renderScreen();
+
+    await fireEvent.changeText(
+      view.getByLabelText("Search by title, skill, or keyword..."),
+      "react",
+    );
+    await userEvent.press(view.getByLabelText("Search jobs"));
+
+    expect(view.getByLabelText("Searching")).toBeTruthy();
+    expect(view.queryByLabelText("Loading search results")).toBeNull();
+  });
+
+  it("shows a loader in the Save button until the job is saved", async () => {
+    mockSaveJob.mockReturnValue(new Promise(() => {}));
+    const view = await renderScreen();
+    await search(view);
+
+    await userEvent.press(view.getByLabelText("Save"));
+
+    expect(await view.findByLabelText("Saving job")).toBeTruthy();
+    await userEvent.press(view.getByLabelText("Save"));
+    expect(mockSaveJob).toHaveBeenCalledTimes(1);
   });
 
   it("offers a retry when saved jobs cannot be loaded", async () => {

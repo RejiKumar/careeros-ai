@@ -47,9 +47,10 @@ class MissionService:
 
     def get_progress(self, actor: CurrentActor) -> MissionProgressResponse:
         is_guest = actor.kind == "guest"
-        total_xp = self._repository.get_total_xp(actor_id=actor.id, is_guest=is_guest)
+        # One query (newest first) gives the total, the streak and the history.
         completions = self._repository.list_completions(actor_id=actor.id, is_guest=is_guest)
-        dates = self._repository.get_completion_dates(actor_id=actor.id, is_guest=is_guest)
+        total_xp = sum(row.get("xp_awarded", 0) for row in completions)
+        dates = list(dict.fromkeys(date.fromisoformat(r["completed_on"]) for r in completions))
         return MissionProgressResponse(
             total_xp=total_xp,
             level=_level(total_xp),

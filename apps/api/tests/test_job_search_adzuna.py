@@ -264,7 +264,7 @@ def test_search_route_maps_provider_failure_to_502() -> None:
         headers=_AUTH,
     )
 
-    assert response.status_code == 502
+    assert response.status_code == 503
     assert response.json()["error"]["code"] == "search_provider_error"
 
 

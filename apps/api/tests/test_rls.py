@@ -226,7 +226,12 @@ def test_mission_completions_ownership(users: _TestUsers) -> None:
     seeded = httpx.post(
         f"{SUPABASE_URL}/rest/v1/missions",
         headers={**_service_headers(), "Prefer": "return=representation"},
-        json={"key": f"test-{uuid.uuid4().hex[:8]}", "title": "Test mission"},
+        # Inactive, so a row left by an aborted run is never shown in the app.
+        json={
+            "key": f"test-{uuid.uuid4().hex[:8]}",
+            "title": "Test mission",
+            "is_active": False,
+        },
         timeout=30,
     )
     assert seeded.status_code == 201, seeded.text

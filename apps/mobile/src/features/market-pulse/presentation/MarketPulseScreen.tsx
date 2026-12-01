@@ -17,6 +17,7 @@ import { ApiClient } from "@/services/api";
 import { t } from "../../../i18n";
 import ScreenHeader from "@/ui/ScreenHeader";
 import { ApiError, type MarketPulseResponse, type SkillTrendResponse } from "@/services/contract";
+import { useScrollTop } from "@/ui/useScrollTop";
 
 const LOCATIONS = ["", "Bangalore", "Hyderabad", "Mumbai", "Delhi", "Chennai", "Pune"];
 
@@ -30,6 +31,7 @@ const apiClient = new ApiClient();
 export default function MarketPulseScreen() {
   const router = useRouter();
   const { theme } = useTheme();
+  const scrollTopRef = useScrollTop<ScrollView>();
   const { colors } = theme;
   const { session, guestId, status: authStatus, handleUnauthorized } = useAuth();
   const insets = useSafeAreaInsets();
@@ -94,6 +96,7 @@ export default function MarketPulseScreen() {
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <ScrollView
+        ref={scrollTopRef}
         testID="market-pulse-scroll"
         contentContainerStyle={[
           styles.scrollContent,

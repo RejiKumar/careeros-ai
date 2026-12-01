@@ -114,7 +114,7 @@ class CompanySearchError(AppError):
         super().__init__(
             code="company_search_error",
             message="Company search could not be completed. Please try again.",
-            status_code=status.HTTP_502_BAD_GATEWAY,
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
         )
 
 

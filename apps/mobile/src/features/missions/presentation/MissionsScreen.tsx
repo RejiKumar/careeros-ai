@@ -10,6 +10,7 @@ import AppBackground from "@/ui/AppBackground";
 import ScreenHeader from "@/ui/ScreenHeader";
 import { t } from "../../../i18n";
 import en from "../../../i18n/en";
+import { useScrollTop } from "@/ui/useScrollTop";
 
 type ProgressState =
   | { status: "loading" }
@@ -25,6 +26,7 @@ function levelName(level: number): string {
 
 export default function MissionsScreen() {
   const { theme } = useTheme();
+  const scrollTopRef = useScrollTop<ScrollView>();
   const { colors } = theme;
   const { session, guestId, handleUnauthorized } = useAuth();
 
@@ -73,7 +75,9 @@ export default function MissionsScreen() {
       setCompletionMessage(
         result.already_completed
           ? t("missions.alreadyDone")
-          : t("missions.missionComplete", { n: result.xp_awarded }),
+          : result.xp_awarded > 0
+            ? t("missions.missionComplete", { n: result.xp_awarded })
+            : t("missions.missionCompleteNoXp"),
       );
       void load();
     } catch (err) {
@@ -123,11 +127,18 @@ export default function MissionsScreen() {
   }
 
   const { data } = progressState;
-  const completedKeys = new Set(data.completions.map((completion) => completion.mission_key));
+  // The API allows each mission once per UTC day.
+  const today = new Date().toISOString().slice(0, 10);
+  const completedToday = new Set(
+    data.completions.filter((c) => c.completed_on === today).map((c) => c.mission_id),
+  );
 
   return (
     <AppBackground>
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      <ScrollView
+        ref={scrollTopRef}
+        contentContainerStyle={styles.scrollContent}
+      >
         <ScreenHeader
           eyebrow={t("missions.eyebrow")}
           title={t("missions.title")}
@@ -192,7 +203,7 @@ export default function MissionsScreen() {
         )}
 
         {missions.map((mission) => {
-          const completed = completedKeys.has(mission.key);
+          const completed = completedToday.has(mission.id);
           return (
             <View
               key={mission.id}
@@ -214,7 +225,8 @@ export default function MissionsScreen() {
                   </Text>
                 )}
                 <Text style={[styles.missionCadence, { color: colors.textDisabled }]}>
-                  {mission.cadence} · +{mission.xp_reward} XP
+                  {mission.cadence}
+                  {mission.xp_reward > 0 ? ` · +${mission.xp_reward} XP` : ""}
                 </Text>
               </View>
               <Pressable
@@ -227,10 +239,10 @@ export default function MissionsScreen() {
                 style={({ pressed }) => [
                   styles.completeButton,
                   {
-                    backgroundColor: completed ? colors.success : colors.primary,
+                    backgroundColor: completed ? colors.surfaceRaised : colors.primary,
                   },
                   pressed && styles.pressed,
-                  (completed || completingKey === mission.key) && styles.disabled,
+                  completingKey === mission.key && styles.disabled,
                 ]}
               >
                 {completingKey === mission.key ? (
@@ -242,10 +254,10 @@ export default function MissionsScreen() {
                   <Text
                     style={[
                       styles.completeText,
-                      { color: completed ? colors.onDanger : colors.onPrimary },
+                      { color: completed ? colors.textSecondary : colors.onPrimary },
                     ]}
                   >
-                    {completed ? t("missions.complete") : t("missions.complete")}
+                    {completed ? t("missions.completed") : t("missions.complete")}
                   </Text>
                 )}
               </Pressable>

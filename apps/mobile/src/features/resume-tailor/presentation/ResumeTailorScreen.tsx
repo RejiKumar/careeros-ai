@@ -14,6 +14,7 @@ import {
   type ResumeResponse,
   type TailorResponse,
 } from "@/services/contract";
+import { useScrollTop } from "@/ui/useScrollTop";
 
 type TailorState =
   | { status: "idle" }
@@ -30,6 +31,7 @@ const apiClient = new ApiClient();
 
 export default function ResumeTailorScreen() {
   const { theme } = useTheme();
+  const scrollTopRef = useScrollTop<ScrollView>();
   const { colors } = theme;
   const { session, guestId, status: authStatus, handleUnauthorized } = useAuth();
 
@@ -187,7 +189,10 @@ export default function ResumeTailorScreen() {
 
   return (
     <AppBackground>
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      <ScrollView
+        ref={scrollTopRef}
+        contentContainerStyle={styles.scrollContent}
+      >
         <ScreenHeader
           eyebrow={t("tailor.eyebrow")}
           title={t("tailor.title")}

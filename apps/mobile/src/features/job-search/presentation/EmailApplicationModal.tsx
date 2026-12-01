@@ -28,9 +28,6 @@ import { copyWithOriginalName } from "../domain/attachment";
 interface EmailApplicationModalProps {
   job: ApplyTarget;
   applicantName: string | null;
-  isTracked: boolean;
-  trackError: string | null;
-  onTrack: () => void;
   onClose: () => void;
 }
 
@@ -40,13 +37,10 @@ interface Attachment {
 }
 
 // The draft is only handed to the user's mail app: the user reviews it there and
-// sends it. The app never sends anything and cannot tell whether it was sent.
+// sends it. The app never sends anything itself.
 export default function EmailApplicationModal({
   job,
   applicantName,
-  isTracked,
-  trackError,
-  onTrack,
   onClose,
 }: EmailApplicationModalProps) {
   const { theme } = useTheme();
@@ -59,7 +53,6 @@ export default function EmailApplicationModal({
   const [body, setBody] = useState(draft.body);
   const [attachment, setAttachment] = useState<Attachment | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [opened, setOpened] = useState(false);
 
   async function handleAttach() {
     setError(null);
@@ -101,7 +94,6 @@ export default function EmailApplicationModal({
         body,
         attachments: attachment === null ? [] : [attachment.uri],
       });
-      setOpened(true);
     } catch {
       setError(t("apply.mailError"));
     }
@@ -169,8 +161,10 @@ export default function EmailApplicationModal({
             </Text>
             <TextInput
               value={subject}
-              onChangeText={setSubject}
+              onChangeText={(value) => setSubject(value.replace(/[\r\n]+/g, " "))}
               accessibilityLabel={t("apply.subject")}
+              multiline
+              submitBehavior="blurAndSubmit"
               style={inputStyle}
             />
 
@@ -224,31 +218,6 @@ export default function EmailApplicationModal({
                 {t("apply.openMail")}
               </Text>
             </Pressable>
-
-            {opened && (
-              <View style={styles.followUp}>
-                <Text style={[styles.hint, { color: colors.textSecondary }]}>
-                  {t("apply.sentQuestion")}
-                </Text>
-                {trackError !== null && (
-                  <Text style={[styles.hint, { color: colors.danger }]} accessibilityRole="alert">
-                    {trackError}
-                  </Text>
-                )}
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={isTracked ? t("apply.tracked") : t("apply.track")}
-                  accessibilityState={{ disabled: isTracked }}
-                  disabled={isTracked}
-                  onPress={onTrack}
-                  style={[styles.secondaryButton, { backgroundColor: colors.surfaceRaised }]}
-                >
-                  <Text style={[styles.secondaryText, { color: colors.primaryStrong }]}>
-                    {isTracked ? t("apply.tracked") : t("apply.track")}
-                  </Text>
-                </Pressable>
-              </View>
-            )}
 
             <Pressable
               accessibilityRole="button"
@@ -361,9 +330,6 @@ const styles = StyleSheet.create({
   noticeText: {
     fontSize: 14,
     lineHeight: 20,
-  },
-  followUp: {
-    marginTop: 8,
   },
   closeButton: {
     marginTop: 12,

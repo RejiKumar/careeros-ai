@@ -23,6 +23,7 @@ import ApplyActions, { type ApplyHandlers } from "./ApplyActions";
 import EmailApplicationModal from "./EmailApplicationModal";
 import SavedJobCard from "./SavedJobCard";
 import { useJobApplications } from "./useJobApplications";
+import { useScrollTop } from "@/ui/useScrollTop";
 
 type SearchState =
   | { status: "idle" }
@@ -34,6 +35,7 @@ const apiClient = new ApiClient();
 
 export default function JobSearchScreen() {
   const { theme } = useTheme();
+  const scrollTopRef = useScrollTop<FlatList<JobSearchResult | SavedJobResponse>>();
   const { colors } = theme;
   const { session, guestId, status: authStatus, handleUnauthorized } = useAuth();
   const insets = useSafeAreaInsets();
@@ -45,6 +47,9 @@ export default function JobSearchScreen() {
   const [location, setLocation] = useState("");
   const [searchState, setSearchState] = useState<SearchState>({ status: "idle" });
   const [view, setView] = useState<"results" | "saved">("results");
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [moreError, setMoreError] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
 
   const jobs = useJobApplications({
     apiClient,
@@ -58,7 +63,6 @@ export default function JobSearchScreen() {
   const handlers: ApplyHandlers = {
     onApply: (job) => void jobs.apply(job),
     onEmail: (job) => void jobs.startEmail(job),
-    onTrack: (job) => void jobs.track(job),
   };
 
   useFocusEffect(
@@ -68,10 +72,16 @@ export default function JobSearchScreen() {
   );
 
   async function handleSearch(page = 1) {
-    if (query.trim() === "") {
+    if (query.trim() === "" || loadingMore) {
       return;
     }
-    setSearchState({ status: "loading" });
+    // A new search shows only the button's loader; further pages keep the list.
+    setMoreError(null);
+    if (page === 1) {
+      setSearchState({ status: "loading" });
+    } else {
+      setLoadingMore(true);
+    }
     try {
       const response = await apiClient.searchJobs(
         isGuest ? undefined : accessToken,
@@ -98,16 +108,22 @@ export default function JobSearchScreen() {
       if (err instanceof ApiError && err.status === 401) {
         void handleUnauthorized();
       } else {
-        setSearchState({
-          status: "error",
-          message: err instanceof Error ? err.message : t("jobSearch.error"),
-        });
+        const message = err instanceof Error ? err.message : t("jobSearch.error");
+        if (page === 1) {
+          setSearchState({ status: "error", message });
+        } else {
+          setMoreError(message);
+        }
       }
+    } finally {
+      setLoadingMore(false);
     }
   }
 
   async function handleRefresh() {
-    await Promise.all([handleSearch(1), loadSaved()]);
+    setRefreshing(true);
+    await loadSaved();
+    setRefreshing(false);
   }
 
   function formatDate(dateStr: string | null): string | null {
@@ -140,6 +156,7 @@ export default function JobSearchScreen() {
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <FlatList<JobSearchResult | SavedJobResponse>
+        ref={scrollTopRef}
         data={
           view === "saved"
             ? savedItems
@@ -328,15 +345,7 @@ export default function JobSearchScreen() {
                 </Text>
               )}
             </View>
-          ) : searchState.status === "idle" ? null : searchState.status === "loading" ? (
-            <View style={styles.center}>
-              <ActivityIndicator
-                size="large"
-                color={colors.primary}
-                accessibilityLabel="Loading search results"
-              />
-            </View>
-          ) : searchState.status === "error" ? null : (
+          ) : searchState.status !== "success" ? null : (
             <View style={styles.center}>
               <Ionicons name="search-outline" size={48} color={colors.textDisabled} />
               <Text style={[styles.emptyText, { color: colors.textDisabled, marginTop: 12 }]}>
@@ -359,8 +368,8 @@ export default function JobSearchScreen() {
               <SavedJobCard
                 job={target}
                 colors={colors}
-                isTracked={jobs.trackedIds.has(item.job_id)}
                 isPreparingEmail={jobs.preparingId === item.job_id}
+                isRemoving={jobs.removingId === item.job_id}
                 onRemove={() => void jobs.remove(item.job_id)}
                 {...handlers}
               />
@@ -379,13 +388,13 @@ export default function JobSearchScreen() {
               job={item}
               colors={colors}
               isSaved={savedIds.has(item.id)}
+              isSaving={jobs.savingIds.has(item.id)}
               onSave={() => void jobs.save(target)}
               formatDate={formatDate}
               actions={
                 <ApplyActions
                   job={target}
                   colors={colors}
-                  isTracked={jobs.trackedIds.has(item.id)}
                   isPreparingEmail={jobs.preparingId === item.id}
                   {...handlers}
                 />
@@ -395,37 +404,46 @@ export default function JobSearchScreen() {
         }}
         ListFooterComponent={
           view === "results" && searchState.status === "success" && searchState.hasMore ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Load more results"
-              onPress={() => void handleSearch(searchState.page + 1)}
-              style={({ pressed }) => [
-                styles.secondaryButton,
-                { backgroundColor: colors.surfaceRaised },
-                pressed && styles.pressed,
-              ]}
-            >
-              <Text style={[styles.secondaryButtonText, { color: colors.primaryStrong }]}>
-                Load more
-              </Text>
-            </Pressable>
+            <View>
+              {moreError !== null && (
+                <View
+                  style={[styles.notice, { backgroundColor: colors.danger }]}
+                  accessibilityRole="alert"
+                >
+                  <Text style={[styles.noticeText, { color: colors.onDanger }]}>{moreError}</Text>
+                </View>
+              )}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Load more results"
+                accessibilityState={{ busy: loadingMore }}
+                disabled={loadingMore}
+                onPress={() => void handleSearch(searchState.page + 1)}
+                style={({ pressed }) => [
+                  styles.secondaryButton,
+                  { backgroundColor: colors.surfaceRaised },
+                  pressed && styles.pressed,
+                ]}
+              >
+                {loadingMore ? (
+                  <ActivityIndicator color={colors.primaryStrong} />
+                ) : (
+                  <Text style={[styles.secondaryButtonText, { color: colors.primaryStrong }]}>
+                    Load more
+                  </Text>
+                )}
+              </Pressable>
+            </View>
           ) : null
         }
-        onRefresh={handleRefresh}
-        refreshing={searchState.status === "loading"}
+        onRefresh={view === "saved" ? () => void handleRefresh() : undefined}
+        refreshing={refreshing}
       />
       {jobs.emailing !== null && (
         <EmailApplicationModal
           key={jobs.emailing.job.jobId}
           job={jobs.emailing.job}
           applicantName={jobs.emailing.name}
-          isTracked={jobs.trackedIds.has(jobs.emailing.job.jobId)}
-          trackError={jobs.actionError}
-          onTrack={() => {
-            if (jobs.emailing !== null) {
-              void jobs.track(jobs.emailing.job);
-            }
-          }}
           onClose={jobs.stopEmail}
         />
       )}
@@ -437,6 +455,7 @@ function JobResultCard({
   job,
   colors,
   isSaved,
+  isSaving,
   onSave,
   formatDate,
   actions,
@@ -444,6 +463,7 @@ function JobResultCard({
   job: JobSearchResult;
   colors: ReturnType<typeof import("@/lib/theme").useTheme>["theme"]["colors"];
   isSaved: boolean;
+  isSaving: boolean;
   onSave: () => void;
   formatDate: (date: string | null) => string | null;
   actions: ReactNode;
@@ -527,8 +547,9 @@ function JobResultCard({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={isSaved ? t("jobSearch.saved") : t("jobSearch.saveJob")}
+        accessibilityState={{ busy: isSaving, disabled: isSaved || isSaving }}
         onPress={onSave}
-        disabled={isSaved}
+        disabled={isSaved || isSaving}
         style={({ pressed }) => [
           styles.saveButton,
           {
@@ -538,19 +559,25 @@ function JobResultCard({
           isSaved && styles.disabled,
         ]}
       >
-        <Ionicons
-          name={isSaved ? "checkmark-circle" : "bookmark-outline"}
-          size={16}
-          color={isSaved ? colors.textDisabled : colors.onPrimary}
-        />
-        <Text
-          style={[
-            styles.saveButtonText,
-            { color: isSaved ? colors.textDisabled : colors.onPrimary },
-          ]}
-        >
-          {isSaved ? t("jobSearch.saved") : t("jobSearch.saveJob")}
-        </Text>
+        {isSaving ? (
+          <ActivityIndicator color={colors.onPrimary} accessibilityLabel="Saving job" />
+        ) : (
+          <>
+            <Ionicons
+              name={isSaved ? "checkmark-circle" : "bookmark-outline"}
+              size={16}
+              color={isSaved ? colors.textDisabled : colors.onPrimary}
+            />
+            <Text
+              style={[
+                styles.saveButtonText,
+                { color: isSaved ? colors.textDisabled : colors.onPrimary },
+              ]}
+            >
+              {isSaved ? t("jobSearch.saved") : t("jobSearch.saveJob")}
+            </Text>
+          </>
+        )}
       </Pressable>
     </View>
   );

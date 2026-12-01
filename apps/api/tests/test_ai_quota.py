@@ -100,7 +100,7 @@ def test_a_failed_ai_call_does_not_use_up_the_allowance() -> None:
 
     failed = _ai_call(client, headers)
 
-    assert failed.status_code == 502
+    assert failed.status_code == 503
     assert _events(clients) == []
     assert client.get(f"{API_V1_PREFIX}/billing/ai-usage", headers=headers).json()["used"] == 0
 

@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 
 import type { useTheme } from "@/lib/theme";
 
@@ -9,12 +9,18 @@ import ApplyActions, { type ApplyHandlers } from "./ApplyActions";
 interface SavedJobCardProps extends ApplyHandlers {
   job: ApplyTarget;
   colors: ReturnType<typeof useTheme>["theme"]["colors"];
-  isTracked: boolean;
   isPreparingEmail: boolean;
+  isRemoving: boolean;
   onRemove: () => void;
 }
 
-export default function SavedJobCard({ job, colors, onRemove, ...actions }: SavedJobCardProps) {
+export default function SavedJobCard({
+  job,
+  colors,
+  isRemoving,
+  onRemove,
+  ...actions
+}: SavedJobCardProps) {
   return (
     <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
       <Text style={[styles.title, { color: colors.textPrimary }]} numberOfLines={2}>
@@ -27,10 +33,16 @@ export default function SavedJobCard({ job, colors, onRemove, ...actions }: Save
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={t("apply.removeFor", { title: job.title })}
+        accessibilityState={{ busy: isRemoving }}
+        disabled={isRemoving}
         onPress={onRemove}
         style={styles.remove}
       >
-        <Text style={[styles.removeText, { color: colors.danger }]}>{t("apply.remove")}</Text>
+        {isRemoving ? (
+          <ActivityIndicator color={colors.danger} />
+        ) : (
+          <Text style={[styles.removeText, { color: colors.danger }]}>{t("apply.remove")}</Text>
+        )}
       </Pressable>
     </View>
   );

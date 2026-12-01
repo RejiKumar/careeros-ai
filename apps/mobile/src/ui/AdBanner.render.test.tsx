@@ -24,16 +24,19 @@ jest.mock("react-native-google-mobile-ads", () => {
 });
 
 describe("AdBanner slot", () => {
-  it("takes the pinned-slot spacing only once an ad is showing", async () => {
+  it("is collapsed until an ad is showing, then takes the pinned-slot spacing", async () => {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const AdBanner = require("./AdBanner").default;
     const view = await render(<AdBanner loadedStyle={{ paddingVertical: 8 }} />);
     const slotStyle = () => StyleSheet.flatten(view.getByTestId("banner").parent?.props.style);
 
+    // The native banner has its own height, so the slot must clip it to nothing.
+    expect(slotStyle()).toMatchObject({ height: 0, overflow: "hidden" });
     expect(slotStyle()?.paddingVertical).toBeUndefined();
 
     await act(async () => mockBannerProps.onAdLoaded?.());
 
     expect(slotStyle()?.paddingVertical).toBe(8);
+    expect(slotStyle()?.height).toBeUndefined();
   });
 });

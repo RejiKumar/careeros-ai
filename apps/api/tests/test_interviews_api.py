@@ -186,7 +186,7 @@ def test_create_session_provider_failure_returns_502() -> None:
         json={"mode": "startup"},
     )
 
-    assert response.status_code == 502
+    assert response.status_code == 503
     assert response.json()["error"]["code"] == "ai_provider_error"
 
 

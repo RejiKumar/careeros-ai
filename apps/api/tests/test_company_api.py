@@ -145,7 +145,7 @@ def test_provider_failure_is_a_bad_gateway_not_empty_data() -> None:
         f"{API_V1_PREFIX}/companies/search", json={"query": "acme"}, headers=_AUTH
     )
 
-    assert response.status_code == 502
+    assert response.status_code == 503
     assert response.json()["error"]["code"] == "company_search_error"
 
 

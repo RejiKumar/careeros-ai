@@ -116,7 +116,7 @@ def test_create_provider_failure_rolls_back_job_description() -> None:
 
     response = _create(client, resume_id)
 
-    assert response.status_code == 502
+    assert response.status_code == 503
     assert response.json()["error"]["code"] == "ai_provider_error"
     assert clients.service_client.table("job_descriptions").rows == []
     assert clients.service_client.table("job_matches").rows == []
@@ -314,7 +314,7 @@ def test_run_match_provider_failure_returns_502() -> None:
         headers=_AUTH,
     )
 
-    assert response.status_code == 502
+    assert response.status_code == 503
     assert response.json()["error"]["code"] == "ai_provider_error"
 
 

@@ -24,6 +24,7 @@ import {
   type MatchResponse,
   type ResumeResponse,
 } from "@/services/contract";
+import { useScrollTop } from "@/ui/useScrollTop";
 
 const MAX_JD_CHARS = 50_000;
 
@@ -42,6 +43,7 @@ const apiClient = new ApiClient();
 
 export default function JobMatchScreen() {
   const { theme } = useTheme();
+  const scrollTopRef = useScrollTop<ScrollView>();
   const { colors } = theme;
   const { session, guestId, status: authStatus, handleUnauthorized } = useAuth();
   const insets = useSafeAreaInsets();
@@ -267,6 +269,7 @@ export default function JobMatchScreen() {
         style={{ flex: 1 }}
       >
         <ScrollView
+          ref={scrollTopRef}
           contentContainerStyle={[styles.scrollContent, { paddingTop: insets.top + 24 }]}
           keyboardShouldPersistTaps="handled"
         >

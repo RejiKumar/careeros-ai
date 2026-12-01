@@ -9,6 +9,8 @@ from pydantic import BaseModel, model_validator
 from app.modules.job_match.schema import MAX_JOB_DESCRIPTION_CHARS
 
 CheckStatus = Literal["pass", "warn", "fail"]
+# Shorter text cannot be a job description; reject it before calling the AI.
+MIN_JOB_DESCRIPTION_CHARS = 30
 
 
 class AtsCheckRequest(BaseModel):
@@ -39,8 +41,8 @@ class AtsKeywordRequest(BaseModel):
 
     @model_validator(mode="after")
     def _job_description_acceptable(self) -> AtsKeywordRequest:
-        if not self.job_description.strip():
-            raise ValueError("Job description cannot be empty.")
+        if len(self.job_description.strip()) < MIN_JOB_DESCRIPTION_CHARS:
+            raise ValueError("Paste the full job description.")
         if len(self.job_description) > MAX_JOB_DESCRIPTION_CHARS:
             limit = MAX_JOB_DESCRIPTION_CHARS
             raise ValueError(f"Job description exceeds the {limit} character limit.")

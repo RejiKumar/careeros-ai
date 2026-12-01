@@ -33,7 +33,7 @@ class SearchProviderError(AppError):
         super().__init__(
             code="search_provider_error",
             message="Job search could not be completed right now. Please try again.",
-            status_code=status.HTTP_502_BAD_GATEWAY,
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
         )
 
 

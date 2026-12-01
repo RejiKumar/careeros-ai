@@ -20,6 +20,7 @@ import { ApiError, type WrappedDataPoint, type WrappedResponse } from "@/service
 import AppBackground from "@/ui/AppBackground";
 import ScreenHeader from "@/ui/ScreenHeader";
 import { t } from "../../../i18n";
+import { useScrollTop } from "@/ui/useScrollTop";
 
 type WrappedState =
   | { status: "idle" }
@@ -31,6 +32,7 @@ const apiClient = new ApiClient();
 
 export default function WrappedScreen() {
   const { theme } = useTheme();
+  const scrollTopRef = useScrollTop<ScrollView>();
   const { colors } = theme;
   const { session, guestId, status: authStatus, handleUnauthorized } = useAuth();
 
@@ -117,7 +119,10 @@ export default function WrappedScreen() {
 
   return (
     <AppBackground>
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      <ScrollView
+        ref={scrollTopRef}
+        contentContainerStyle={styles.scrollContent}
+      >
         <ScreenHeader
           eyebrow={t("wrapped.eyebrow")}
           title={t("wrapped.title")}

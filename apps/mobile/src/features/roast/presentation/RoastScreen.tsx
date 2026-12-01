@@ -9,6 +9,7 @@ import { t } from "../../../i18n";
 import { ApiError, type RoastResponse, type ResumeResponse } from "@/services/contract";
 import AppBackground from "@/ui/AppBackground";
 import ScreenHeader from "@/ui/ScreenHeader";
+import { useScrollTop } from "@/ui/useScrollTop";
 
 const ROAST_MODES = [
   { key: "friendly_mentor", labelKey: "roast.modes.friendlyMentor", emoji: "😊" },
@@ -28,6 +29,7 @@ const apiClient = new ApiClient();
 
 export default function RoastScreen() {
   const { theme } = useTheme();
+  const scrollTopRef = useScrollTop<ScrollView>();
   const { colors } = theme;
   const { session, guestId, status: authStatus, handleUnauthorized } = useAuth();
 
@@ -92,7 +94,10 @@ export default function RoastScreen() {
 
   return (
     <AppBackground>
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      <ScrollView
+        ref={scrollTopRef}
+        contentContainerStyle={styles.scrollContent}
+      >
         <ScreenHeader
           eyebrow={t("roast.eyebrow")}
           title={t("roast.title")}

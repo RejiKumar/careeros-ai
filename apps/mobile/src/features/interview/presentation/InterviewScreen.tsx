@@ -27,6 +27,7 @@ import {
 } from "@/services/contract";
 import AppBackground from "@/ui/AppBackground";
 import ScreenHeader from "@/ui/ScreenHeader";
+import { useScrollTop } from "@/ui/useScrollTop";
 
 const INTERVIEW_MODES = [
   { key: "hr", labelKey: "interview.modes.hr" as const },
@@ -55,6 +56,8 @@ const apiClient = new ApiClient();
 
 export default function InterviewScreen() {
   const { theme } = useTheme();
+  const scrollTopRef = useScrollTop<ScrollView>();
+  const secondScrollTopRef = useScrollTop<ScrollView>();
   const { colors } = theme;
   const { session, guestId, status: authStatus, handleUnauthorized } = useAuth();
 
@@ -201,6 +204,7 @@ export default function InterviewScreen() {
           style={{ flex: 1 }}
         >
           <ScrollView
+            ref={scrollTopRef}
             contentContainerStyle={styles.scrollContent}
             keyboardShouldPersistTaps="handled"
           >
@@ -365,6 +369,7 @@ export default function InterviewScreen() {
         style={{ flex: 1 }}
       >
         <ScrollView
+          ref={secondScrollTopRef}
           contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled"
         >

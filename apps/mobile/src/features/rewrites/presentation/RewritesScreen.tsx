@@ -11,6 +11,7 @@ import {
   type ResumeDetailResponse,
   type RewriteBatchResponse,
 } from "@/services/contract";
+import { useScrollTop } from "@/ui/useScrollTop";
 
 type BatchState =
   | { status: "idle" }
@@ -30,6 +31,7 @@ export default function RewritesScreen() {
   const params = useLocalSearchParams<{ resumeId?: string }>();
   const resumeIdParam = typeof params.resumeId === "string" ? params.resumeId : undefined;
   const { theme } = useTheme();
+  const scrollTopRef = useScrollTop<ScrollView>();
   const { colors } = theme;
   const { session, guestId, status: authStatus, handleUnauthorized } = useAuth();
 
@@ -179,7 +181,10 @@ export default function RewritesScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      <ScrollView
+        ref={scrollTopRef}
+        contentContainerStyle={styles.scrollContent}
+      >
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Go back"
